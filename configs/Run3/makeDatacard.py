@@ -113,7 +113,8 @@ TT_CATEGORY_XSEC_UNC = {'tt2bxsec': ('tt_2b', 'tt_B', 1.5, 0.5),
 THEORY_CLIP_PERCENTILES = (0.15, 99.85)
 THEORY_CLIP_COLUMNS = [f'{s}_{ud}' for s in ['mu_r', 'mu_f', 'mu_rf', 'isr', 'fsr'] for ud in ['up', 'down']]
 
-# Muon SFs (ID, isolation): one nuisance per year (the Run 3 processor writes the total uncertainty)
+# Muon SFs (ID, isolation; no reco SF in Run 3): stat part per year, syst part correlated (as Run 2; same
+# names as Run 2, so correlated with Run 2 in a combination)
 MUON_SF_KEYS = ['id', 'iso']
 # Lepton SF extrapolation from the Z to the ttbar phase space (TOP): 0.5% upper limit, correlated
 # across years, separate from the ID/iso SF nuisances
@@ -538,7 +539,8 @@ class MakeDataCard:
                       'puWeight_up', 'puWeight_down',
                       'isr_up', 'isr_down', 'fsr_up', 'fsr_down',
                       'mu_r_up', 'mu_r_down', 'mu_f_up', 'mu_f_down', 'mu_rf_up', 'mu_rf_down']
-        weight_sys += [f'mu_{key}_sf{ud}' for key in MUON_SF_KEYS for ud in ('up', 'down')]
+        weight_sys += [f'mu_{key}_sf{part}' for key in MUON_SF_KEYS
+                       for part in ('statup', 'statdown', 'systup', 'systdown')]
         weight_sys += [f'btag_sf_{src}_{ud}' for src in BTAG_SOURCES_CORRELATED + BTAG_SOURCES_UNCORRELATED
                        for ud in ('up', 'down')]
         pdf_cols = list(pdf_vars) if USE_PDF else []
@@ -876,12 +878,18 @@ class MakeDataCard:
                 (f'ele_id_sf_{y}',   'ele_id_sfup',   'ele_id_sfdown',   'ele_id_sf'),
                 (f'ele_reco_sf_{y}', 'ele_reco_sfup', 'ele_reco_sfdown', 'ele_reco_sf'),
                 (f'ele_trig_sf_{y}', 'ele_trig_sfup', 'ele_trig_sfdown', 'ele_trig_sf'),
-                *[(f'mu_{key}_sf_{y}', f'mu_{key}_sfup', f'mu_{key}_sfdown', f'mu_{key}_sf')
+                *[(f'mu_{key}_sf_stat_{y}', f'mu_{key}_sfstatup', f'mu_{key}_sfstatdown', f'mu_{key}_sf')
                   for key in MUON_SF_KEYS],
                 (f'mu_trig_sf_{y}',  'mu_trig_sfup',  'mu_trig_sfdown',  'mu_trig_sf'),
                 (f'pu_{y}',          'puWeight_up',   'puWeight_down',   'puWeight'),
             ]:
                 weight_shape(name, 'up/down', all_mc, up, down, ('exp',), nominal=nominal)
+
+        # Muon ID / iso SFs: systematic part correlated across years (MUO / TOP), the statistical part per
+        # year (above)
+        for key in MUON_SF_KEYS:
+            weight_shape(f'mu_{key}_sf_syst', 'up/down', all_mc, f'mu_{key}_sfsystup', f'mu_{key}_sfsystdown',
+                         ('exp',), nominal=f'mu_{key}_sf')
 
         # b-tag fixed-WP scale factors, per source (variations relative to the total SF btag_sf)
         for src in BTAG_SOURCES_CORRELATED:

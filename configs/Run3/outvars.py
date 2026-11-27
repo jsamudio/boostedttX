@@ -46,6 +46,9 @@ weight_vars = ['genWeight', 'norm_weight',
                'mu_id_sf', 'mu_id_sfup', 'mu_id_sfdown',
                'mu_iso_sf', 'mu_iso_sfup', 'mu_iso_sfdown',
                'mu_trig_sf', 'mu_trig_sfup', 'mu_trig_sfdown',
+               # stat / syst parts of the muon ID / iso SF uncertainties (datacard: syst correlated, stat per year)
+               *[f'mu_{key}_sf{part}' for key in ('id', 'iso')
+                 for part in ('statup', 'statdown', 'systup', 'systdown')],
                'btag_sf',
                'btag_sf_bc_correlated_up', 'btag_sf_bc_correlated_down',
                'btag_sf_bc_uncorrelated_up', 'btag_sf_bc_uncorrelated_down',

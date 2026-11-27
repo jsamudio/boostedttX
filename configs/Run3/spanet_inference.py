@@ -183,8 +183,12 @@ class ZHbbRun3Processor(BaseProcessorABC):
         ev = self.events
         ev['ele_reco_sf'], ev['ele_reco_sfup'], ev['ele_reco_sfdown'] = sf_ele_reco(self.params, ev, self._year)
         ev['ele_id_sf'], ev['ele_id_sfup'], ev['ele_id_sfdown'] = sf_ele_id(self.params, ev, self._year)
-        ev['mu_id_sf'], ev['mu_id_sfup'], ev['mu_id_sfdown'], _ = sf_mu(self.params, ev, self._year, 'id')
-        ev['mu_iso_sf'], ev['mu_iso_sfup'], ev['mu_iso_sfdown'], _ = sf_mu(self.params, ev, self._year, 'iso')
+        # muon ID / iso SFs: total up/down, and the stat and syst parts (mu_<key>_sf<part>); no muon reco SF
+        # in Run 3
+        for key in ['id', 'iso']:
+            ev[f'mu_{key}_sf'], ev[f'mu_{key}_sfup'], ev[f'mu_{key}_sfdown'], parts = sf_mu(self.params, ev, self._year, key)
+            for part, values in parts.items():
+                ev[f'mu_{key}_sf{part}'] = values
 
         # Trigger SFs: our derived files (TrigEff.ipynb), the MUO reference ("pog"), or 1
         trig = self.trigger_sfs.get(self._year, {})

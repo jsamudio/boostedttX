@@ -70,7 +70,7 @@ Same chain as Run 2 without `btag_norm.py` (the fixed-WP SFs need no normalizati
 |---|---|
 | `outputToPkl.py` | 13.6 TeV `XSEC_DICT` by dataset name (variation samples: the nominal dataset, `VARIATION_NOMINAL`); no `--btag-norm`; tH SM reweighting as Run 2 (see below); `VV` process |
 | `make_process_norms.py`, `theory_norms.py` | ttZ = TTZToQQ (with its Z -> bb events) + TTLL + TTNuNu; ttX sample `TTX`. The processor fills `theory_sums` before the skim (`process_extra_before_skim`) |
-| `makeDatacard.py` | VV background; b-tag nuisances `btag_{bc,light}_correlated` and `btag_{bc,light}_uncorrelated_<year>`; muon ID / iso total per year (no stat / syst split, no reco SF); no Xbb SF, L1 prefiring or PU jet ID; jet nuisances found from the varied pickles (`jet_systematics`: JES correlated, `jes_<source>_ak4` / `_ak8` separately since pocket-coffea varies AK4 and AK8 jets as separate variations; JER, JMS, JMR per year) |
+| `makeDatacard.py` | VV background; b-tag nuisances `btag_{bc,light}_correlated` and `btag_{bc,light}_uncorrelated_<year>`; muon ID / iso split into stat (per year) and syst (correlated) as Run 2, no muon reco SF (not needed in Run 3); no Xbb SF, L1 prefiring or PU jet ID; jet nuisances found from the varied pickles (`jet_systematics`: JES correlated, `jes_<source>_ak4` / `_ak8` separately since pocket-coffea varies AK4 and AK8 jets as separate variations; JER, JMS, JMR per year) |
 | `datacard_shapes.py`, `pdf_uncertainty.py`, `TH1.py`, `plot_nn_edges.py` | copies of the Run 2 files |
 
 The processor writes for this: `pdfweight_0..102` (signal and tt+jets), `tt_2b` / `tt_C`
