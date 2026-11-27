@@ -13,7 +13,10 @@ Environment overrides:
     PC_SHAPE_CALIBRATOR=...      shape calibrator to run (default: jet_calibration)
     PC_JEC_VARIATION=JES_Total   jet variation to run on top of nominal (default: nominal only);
                                  JMSJMR: fatjet mass scale/resolution -> JMSUp/Down, JMRUp/Down
-                                 (../common/fatjet_mass_variations.py)
+                                 (../common/fatjet_mass_variations.py); METUnclust: PUPPI MET
+                                 unclustered energy -> unclust_EnUp/Down; EleScaleSmear: electron
+                                 scale/smearing -> ele_scaleUp/Down, ele_smearUp/Down
+                                 (SHAPE_CALIBRATOR_ALIASES)
     PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)
 
 Run 3 object definitions: PUPPI MET (pocket-coffea's default MET calibrator: type-1 PUPPI MET
@@ -56,6 +59,7 @@ from spanet_training_workflow import ZHbbRun3TrainingProcessor
 from xbb_wp_workflow import ZHbbRun3XbbWPProcessor
 from btag_eff_workflow import ZHbbRun3BtagEffProcessor
 from fatjet_mass_variations import FatJetMassVariations
+from electron_ss_calibrator import ElectronsScaleSmearCalibrator
 
 for _module in (spanet_inference, custom_cut_functions, analysis_years, samples, spanet_models,
                 spanet_training, spanet_training_workflow, parton_matching, event_variables, xbb_wp_workflow, dctr,
@@ -65,8 +69,21 @@ for _module in (spanet_inference, custom_cut_functions, analysis_years, samples,
 LOCALDIR = os.path.dirname(os.path.abspath(__file__))
 
 # pocket-coffea's default calibrator sequence (JECs, electron scale, muons, PUPPI MET), plus the
-# JMS/JMR variations of the regressed fatjet mass (declared only; applied in the processor)
-CALIBRATORS = list(default_calibrators_sequence) + [FatJetMassVariations]
+# JMS/JMR variations of the regressed fatjet mass (declared only; applied in the processor). The electron
+# scale/smearing calibrator is replaced by ../common/electron_ss_calibrator.py (same name and variations;
+# MC scale variation applied to the smeared pt, as in the EGM example)
+CALIBRATORS = [ElectronsScaleSmearCalibrator if c.name == ElectronsScaleSmearCalibrator.name else c
+               for c in default_calibrators_sequence] + [FatJetMassVariations]
+if ElectronsScaleSmearCalibrator not in CALIBRATORS:
+    raise RuntimeError("pocket-coffea's default calibrators have no electron_scale_and_smearing to replace")
+
+# Shape-variation runs that are not jet variations: PC_JEC_VARIATION alias -> pocket-coffea shape calibrator
+# (all of its variations run in one job; data are not run with variations, run_pipeline.runs)
+SHAPE_CALIBRATOR_ALIASES = {
+    "JMSJMR": FatJetMassVariations.name,                    # JMSUp/Down, JMRUp/Down
+    "METUnclust": "met_type1_calibration",                  # unclust_EnUp/Down (PUPPI MET unclustered energy)
+    "EleScaleSmear": ElectronsScaleSmearCalibrator.name,    # ele_scaleUp/Down, ele_smearUp/Down
+}
 
 # Eras processed when PC_ERAS is not set
 DEFAULT_ERAS = ['2024']
@@ -227,8 +244,8 @@ def load_parameters(eras):
 
     shape_calibrator = os.environ.get("PC_SHAPE_CALIBRATOR") or "jet_calibration"
     jec_var = os.environ.get("PC_JEC_VARIATION")
-    if jec_var == "JMSJMR":
-        shape_calibrator, jec_var = FatJetMassVariations.name, None
+    if jec_var in SHAPE_CALIBRATOR_ALIASES:
+        shape_calibrator, jec_var = SHAPE_CALIBRATOR_ALIASES[jec_var], None
     jet_variations = [jec_var] if (shape_calibrator == "jet_calibration" and jec_var
                                    and jec_var.lower() != "nominal") else []
     for era in eras:

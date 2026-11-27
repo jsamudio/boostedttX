@@ -142,6 +142,8 @@ def jet_nuisance(tag, year):
     Run 3 jet calibration varies AK4 and AK8 jets as separate variations, hence separate nuisances."""
     if tag in ('JMS', 'JMR'):
         return f'{tag.lower()}_{year}'
+    if tag == 'unclust_En':                   # PUPPI MET unclustered energy (METUnclust run), per year as Run 2
+        return f'met_unclust_{year}'
     m = re.match(r'(AK[48])\w*?_(JES|JER)_?(\w*)$', tag)
     if m is None:
         return f'{tag.lower()}_{year}'

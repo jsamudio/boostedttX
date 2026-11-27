@@ -66,6 +66,14 @@ Same chain as Run 2 without `btag_norm.py` (the fixed-WP SFs need no normalizati
 
     python3 run_pipeline.py pickle norms datacard --groups signal bkg minor [--jec-variations JMSJMR ...]
 
+Shape-variation runs (`--jec-variations`, MC only): jet variations (`JES_Total`, `JER`, the JES sources),
+`JMSJMR` (fatjet mass), `METUnclust` (PUPPI MET unclustered energy, pocket-coffea's `met_type1_calibration`:
+the NanoAOD `PuppiMET_ptUnclusteredUp/Down` shift added to the recomputed MET) and `EleScaleSmear` (electron
+scale and smearing, `ele_scaleUp/Down`, `ele_smearUp/Down`). Nuisances per year: `met_unclust_<year>`,
+`ele_scale_<year>`, `ele_smear_<year>`. The electron calibrator is `../common/electron_ss_calibrator.py`:
+pocket-coffea's, except the MC scale variation, applied to the smeared pt as in the EGM example (pocket-coffea
+applies it to the unsmeared pt).
+
 | Script | Run 3 differences from Run 2 |
 |---|---|
 | `outputToPkl.py` | 13.6 TeV `XSEC_DICT` by dataset name (variation samples: the nominal dataset, `VARIATION_NOMINAL`); no `--btag-norm`; tH SM reweighting as Run 2 (see below); `VV` process |
