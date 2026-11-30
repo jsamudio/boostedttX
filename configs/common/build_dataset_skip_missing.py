@@ -14,7 +14,10 @@ processed events (and theory_sums), not by the dataset's nevents. It only lowers
 
     python3 ../common/build_dataset_skip_missing.py --cfg datasets/ttbb_remade_definitions.json -k TTBBtoLNu2Q
 
-Run where the files and dasgoclient are available (cluster, container with a grid proxy).
+DAS (dasgoclient) and uproot are usually not in the same place (host vs container): then in two steps,
+    host:      python3 ../common/build_dataset_skip_missing.py --cfg ... -k TTBBtoLNu2Q --write-lfn-lists das_lists
+    container: python3 ../common/build_dataset_skip_missing.py --cfg ... -k TTBBtoLNu2Q --lfn-lists das_lists
+(the first only queries DAS and writes one text file of LFNs per DAS dataset; no uproot needed).
 """
 import argparse
 import json
@@ -28,6 +31,10 @@ def das_files(das_name):
     if not out:
         raise SystemExit(f"No files in DAS for {das_name}")
     return sorted(set(out))
+
+
+def lfn_list_path(directory, das_name):
+    return os.path.join(directory, das_name.strip("/").replace("/", "__") + ".txt")
 
 
 def build_entry(key, entry, local_root, prefix, list_files=das_files):
@@ -64,12 +71,33 @@ def main():
     ap.add_argument("-k", "--keys", nargs="+", required=True)
     ap.add_argument("--local-root", default="/cms/data", help="where /store/... is mounted")
     ap.add_argument("--local-prefix", default="file:/cms/data", help="prefix of the file names in the JSON")
+    ap.add_argument("--write-lfn-lists", metavar="DIR", help="only query DAS and write the LFN lists to DIR (host)")
+    ap.add_argument("--lfn-lists", metavar="DIR", help="read the LFN lists from DIR instead of DAS (container)")
     args = ap.parse_args()
 
     cfg = json.load(open(args.cfg))
+    if args.write_lfn_lists:
+        os.makedirs(args.write_lfn_lists, exist_ok=True)
+        for key in args.keys:
+            for block in cfg[key]["files"]:
+                for das_name in block["das_names"]:
+                    lfns = das_files(das_name)
+                    path = lfn_list_path(args.write_lfn_lists, das_name)
+                    with open(path, "w") as f:
+                        f.write("\n".join(lfns) + "\n")
+                    print(f"{das_name}: {len(lfns)} files -> {path}")
+        return
+    if args.lfn_lists:
+        def list_files(das_name):
+            path = lfn_list_path(args.lfn_lists, das_name)
+            if not os.path.exists(path):
+                raise SystemExit(f"No LFN list {path} (write it on the host with --write-lfn-lists)")
+            return sorted(set(open(path).read().split()))
+    else:
+        list_files = das_files
     for key in args.keys:
         entry = cfg[key]
-        out = build_entry(key, entry, args.local_root, args.local_prefix)
+        out = build_entry(key, entry, args.local_root, args.local_prefix, list_files=list_files)
         path = entry["json_output"]
         with open(path, "w") as f:
             json.dump(out, f, indent=2)
