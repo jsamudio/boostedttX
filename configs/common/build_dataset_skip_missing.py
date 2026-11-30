@@ -43,15 +43,24 @@ def build_entry(key, entry, local_root, prefix, list_files=das_files):
     for block in entry["files"]:
         meta = dict(block["metadata"])
         name = f"{key}_{meta['year']}"
-        files, skipped, nevents, size = [], [], 0, 0
+        files, skipped, bad, nevents, size = [], [], [], 0, 0
         for das_name in block["das_names"]:
             for lfn in list_files(das_name):
                 path = os.path.join(local_root, lfn.lstrip("/"))
                 if not os.path.exists(path):
                     skipped.append(lfn)
                     continue
-                with uproot.open(path) as f:
-                    nevents += f["Events"].num_entries
+                # present but empty or unreadable (e.g. left by a failed transfer): left out too, listed apart
+                if os.path.getsize(path) == 0:
+                    bad.append((lfn, "empty file"))
+                    continue
+                try:
+                    with uproot.open(path) as f:
+                        n = f["Events"].num_entries
+                except Exception as err:                 # noqa: BLE001  (report the file, keep going)
+                    bad.append((lfn, f"unreadable ({str(err).splitlines()[0][:80]})"))
+                    continue
+                nevents += n
                 size += os.path.getsize(path)
                 files.append(prefix + lfn)
         if not files:
@@ -59,9 +68,12 @@ def build_entry(key, entry, local_root, prefix, list_files=das_files):
         meta.update({"das_names": str(block["das_names"]), "sample": entry["sample"],
                      "nevents": nevents, "size": size})
         datasets[name] = {"metadata": {k: str(v) for k, v in meta.items()}, "files": files}
-        print(f"{name}: {len(files)} files, {nevents} events; {len(skipped)} not on local storage, left out")
+        print(f"{name}: {len(files)} files, {nevents} events; left out: {len(skipped)} not on local storage, "
+              f"{len(bad)} empty or unreadable")
         for lfn in skipped:
-            print(f"    {lfn}")
+            print(f"    missing: {lfn}")
+        for lfn, why in bad:
+            print(f"    {why}: {lfn}")
     return datasets
 
 
