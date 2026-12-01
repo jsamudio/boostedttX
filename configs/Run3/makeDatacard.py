@@ -17,9 +17,9 @@
 #
 # Run 3 copy of Run2/makeDatacard.py: same categories, binning, options and nuisance structure. Differences:
 #   * b tagging: fixed-WP SFs (UParT, method 1a), sources bc/light x correlated/uncorrelated
-#   * no Xbb SF (none for GloParT yet), no L1 prefiring, no pileup jet ID (PUPPI), muon ID / iso SFs
-#     without the stat / syst split and no muon reco SF (as the Run 3 processor writes them)
-#   * VV background (no diboson sample in Run 2)
+#   * no Xbb SF (none for GloParT yet), no L1 prefiring, no pileup jet ID (PUPPI), no muon reco SF
+#   * VV not in the cards: negligible (vv_check.py, 2026-12-01: 0.026% of the background, at most 0.44% per
+#     NN bin, from 9 MC events); still pickled (VV.pkl)
 #   * jet variations: found from the varied pickles (jet_systematics), pocket-coffea names
 #   * 13.6 TeV numbers that are not known yet are PLACEHOLDERS (Run 2 values), listed in
 #     PLACEHOLDERS and printed at every run
@@ -79,11 +79,14 @@ ARGMAX = False
 
 # Backgrounds in the card. Names must match the 'process' column / pickle file names.
 # Add 'QCD' only if a QCD pickle is produced (the pickling script does not export it yet).
-BACKGROUNDS = ['TTBar', 'tt_B', 'SingleTop', 'ttX', 'VJets', 'VV']
+# VV left out: negligible (vv_check.py on the 2024 nominal pickles, 2026-12-01: 2.5 of 9,644 background events,
+# 0.026% overall, at most 0.44% of the background in a NN bin and 1.6% in a (NN, mass) bin, from 9 MC events;
+# 10% of VV <= 0.04% of the background vs a background MC stat. uncertainty >= 0.6% per NN bin)
+BACKGROUNDS = ['TTBar', 'tt_B', 'SingleTop', 'ttX', 'VJets']
 
 # Normalization uncertainties of the minor backgrounds without a theory reference (lnN).
 # (ttX, VJets and SingleTop have their own nuisances in add_Systematics: ttx_qsc, v_qsc, st_qsc, qqpdf, qgpdf)
-BKG_XSEC_UNC = {'QCD': 1.50, 'VV': 1.10}
+BKG_XSEC_UNC = {'QCD': 1.50}
 
 # 13.6 TeV cross-section uncertainties (lnN; up, or (up, down)): the 13.6 TeV rows of the AN, except ttZ
 # systematics tables (AN-26-037, 08_systematics.tex, tab:systematics:inclxs:scales / :pdf)
@@ -100,8 +103,7 @@ THEORY_LNN = {
 TTBAR_MODELLING_LNN = {'UE': ('TTBar', 1.01, 0.99), 'hdamp': ('TTBar', 1.049, 0.954),
                        'hdamp_ttbb': ('tt_B', 1.027, 0.974)}
 # Numbers still to be set for Run 3 (printed at every run)
-PLACEHOLDERS = ['TTBAR_MODELLING_LNN (UE, hdamp, hdamp_ttbb)',
-                "BKG_XSEC_UNC['VV'] (not in the AN)"]
+PLACEHOLDERS = ['TTBAR_MODELLING_LNN (UE, hdamp, hdamp_ttbb)']
 
 # tt+2b (in tt_B) and tt+C (in TTBar) cross sections: events of the category scaled by these
 # factors (up, down), as in the previous analysis. Categories: outvars.bkg_vars (tt_2b, tt_C).
