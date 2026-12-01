@@ -133,7 +133,15 @@ def signal_factors(theory_sums, samples, year, gen_bin):
             if year_of(dataset) != year:
                 continue
             region = f"genbin{gen_bin}"
-            factors = {v: ratio(sums, region, v) for v in SCALE_VARIATIONS + PS_VARIATIONS}
+            if sums.get(region, {}).get("nominal", 0) == 0:
+                # no generated events in this gen bin (e.g. Run 3 TTLL_Bin-MLL-4to50: gamma* -> ll, no gen Z):
+                # the dataset does not contribute to the bin, so it does not enter its factors
+                print(f"  {year} {sample}/{dataset}: no events in {region}, left out of its factors")
+                continue
+            try:
+                factors = {v: ratio(sums, region, v) for v in SCALE_VARIATIONS + PS_VARIATIONS}
+            except (KeyError, ZeroDivisionError) as err:
+                raise type(err)(f"{sample}/{dataset}: {err}") from err
             factors.update(pdf_factors(sums, region))
             entries.append((dataset_weight(sample, dataset), factors))
     return weighted_average(entries) if entries else None
