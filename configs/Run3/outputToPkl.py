@@ -66,7 +66,10 @@ XSEC_DICT = {
     "TTZ-ZtoQQ-1Jets": 0.7865, "TTLL_Bin-MLL-4to50": 0.05425, "TTLL_Bin-MLL-50": 0.1188, "TTNuNu": 0.2250,
     # ttbar (5FS) and ttbb (4FS)
     "TTto4Q": 419.31, "TTtoLNu2Q": 405.4604, "TTto2L2Nu": 97.9016,
-    "TTBBto4Q": 19.15297, "TTBBtoLNu2Q": 17.36875, "TTBBto2L2Nu": 3.74766,
+    # 4FS ttbb (remade TTBB-TTto* samples): sigma_5FS x f_ttB(5FS) / f_ttB(4FS), inclusive, calc_ttbb_xsec.py
+    # on the nominal 2024 bkg outputs (2026-12-01); f_ttB(4FS) 0.5517 / 0.5419 / 0.5408, f_ttB(5FS) 0.02512 /
+    # 0.02312 / 0.02115 (4Q / LNu2Q / 2L2Nu). Were 19.15297 / 17.36875 / 3.74766 (first TTBBto* production)
+    "TTBBto4Q": 19.0918, "TTBBtoLNu2Q": 17.3034, "TTBBto2L2Nu": 3.8286,
     # ttX
     "TTWJets": 0.4678, "TTTT": 0.009652, "THW": 0.0172, "THQ": 0.08362, "TZQ_ll": 0.07968,
     # single top
