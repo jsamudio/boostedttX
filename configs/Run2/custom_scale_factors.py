@@ -37,7 +37,7 @@ def btag_jes_systematic(variation):
          'AK4PFchs_JES_TotalUp'                     -> 'up_jes'
          'AK4PFchs_JES_Regrouped_Absolute_2018Down' -> 'down_jesAbsolute_2018'
          'AK4PFchs_JES_FlavorQCDUp'                 -> 'up_jesFlavorQCD'
-         'AK4AK8_JES_AbsoluteStatUp'                -> 'up_jesAbsoluteStat'  (AK4+AK8 shifted together)
+         'AK4PFchs_JES_AbsoluteStatUp'              -> 'up_jesAbsoluteStat'
     None for every other variation (nominal, JER, AK8 jets only, pure-flavour JES, ...), which use
     the central SF."""
     m = re.match(r"^AK4[A-Za-z0-9]*_JES_(.+?)(Up|Down)$", variation)

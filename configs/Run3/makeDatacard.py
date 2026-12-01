@@ -138,8 +138,8 @@ JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
 
 def jet_nuisance(tag, year):
     """Nuisance name of a jet variation (pocket-coffea name in the pickles). JES: correlated across
-    years; JER, JMS, JMR: per year. Unlike Run 2 (AK4 + AK8 shifted together in one variation), the
-    Run 3 jet calibration varies AK4 and AK8 jets as separate variations, hence separate nuisances."""
+    years; JER, JMS, JMR: per year. AK4 and AK8 jets are separate variations, hence separate
+    nuisances (as Run 2 since 2026-12-01)."""
     if tag in ('JMS', 'JMR'):
         return f'{tag.lower()}_{year}'
     if tag == 'unclust_En':                   # PUPPI MET unclustered energy (METUnclust run), per year as Run 2

@@ -107,7 +107,8 @@ LUMI_UNCERTAINTIES = _lumi_per_year()      # per analysis year, used by make_dat
 
 
 # ---------------------------------------------------------------- jet energy scale sources
-# One shape variation per JES source (AK4 + AK8 jets shifted together), one production each
+# One production per JES source (run tag), varying AK4 and AK8 jets separately (two variations and
+# nuisances per source, jes_<source>_ak4 / _ak8, as in Run 3), one production each
 # (run_pipeline.py --jec-variations JES_ALL). The sources are checked against the JME files when
 # the config is built (inference_common.py).
 #   "full"     : the 27 individual sources (required by TOP)
@@ -115,7 +116,7 @@ LUMI_UNCERTAINTIES = _lumi_per_year()      # per analysis year, used by make_dat
 JES_SCHEME = "full"
 # Flavour response (TOP default): FlavorQCD replaced by the pure-flavour sources, each applied to
 # AK4 jets of that parton flavour only (jet_variation_splits.py). AK8 jets have no parton flavour
-# in NanoAOD: they keep FlavorQCD as a separate nuisance (jes_FlavorQCD_AK8).
+# in NanoAOD: they keep FlavorQCD (jes_FlavorQCD_ak8).
 JES_FLAVOUR_SPLIT = True
 JES_PURE_FLAVOURS = ["Gluon", "Quark", "Charm", "Bottom"]
 
@@ -164,8 +165,9 @@ def jes_source(tag, era):
 
 
 def jes_jet_types(tag):
-    """Jet types a JES run tag shifts: pure flavours only AK4 (+ type-1 MET jets), FlavorQCD_AK8
-    only AK8, every other source AK4 and AK8 together (variation AK4AK8_JES_<source>)."""
+    """Jet types a JES run tag varies: pure flavours only AK4 (+ type-1 MET jets), FlavorQCD_AK8
+    only AK8, every other source AK4 and AK8, as separate variations (AK4PFchs_JES_<source>,
+    AK8PFPuppi_JES_<source>)."""
     if tag.startswith("JES_FlavorPure"):
         return ["AK4PFchs"]
     if tag == "JES_FlavorQCD_AK8":
@@ -175,18 +177,21 @@ def jes_jet_types(tag):
 
 def jes_nuisances(years, scheme=JES_SCHEME):
     """(variation tag in the pickles, nuisance name) of every JES nuisance. A name ending in the
-    year is uncorrelated across years."""
+    year (before the jet suffix) is uncorrelated across years. AK4 and AK8 jets are separate
+    variations and nuisances (jes_<source>[_<year>]_ak4 / _ak8, as Run 3)."""
     out = []
-    if scheme == "full":
-        out += [(f"AK4AK8_JES_{s}", f"jes_{s}_{y}") for s in JES_SOURCES_UNCORRELATED for y in years]
-        out += [(f"AK4AK8_JES_{s}", f"jes_{s}") for s in JES_SOURCES if s not in JES_SOURCES_UNCORRELATED]
-    else:
-        out += [(f"AK4AK8_JES_Regrouped_{g}", f"jes_{g}") for g in JES_GROUPS]
-        out += [(f"AK4AK8_JES_Regrouped_{g}_{y}", f"jes_{g}_{y}") for g in JES_GROUPS_PER_YEAR for y in years]
+    for jet_type, jet in (("AK4PFchs", "ak4"), ("AK8PFPuppi", "ak8")):
+        if scheme == "full":
+            out += [(f"{jet_type}_JES_{s}", f"jes_{s}_{y}_{jet}") for s in JES_SOURCES_UNCORRELATED for y in years]
+            out += [(f"{jet_type}_JES_{s}", f"jes_{s}_{jet}") for s in JES_SOURCES if s not in JES_SOURCES_UNCORRELATED]
+        else:
+            out += [(f"{jet_type}_JES_Regrouped_{g}", f"jes_{g}_{jet}") for g in JES_GROUPS]
+            out += [(f"{jet_type}_JES_Regrouped_{g}_{y}", f"jes_{g}_{y}_{jet}")
+                    for g in JES_GROUPS_PER_YEAR for y in years]
     if JES_FLAVOUR_SPLIT:
         out = [(t, n) for t, n in out if not t.endswith("FlavorQCD")]
-        out += [(f"AK4PFchs_JES_FlavorPure{f}", f"jes_FlavorPure{f}") for f in JES_PURE_FLAVOURS]
-        out += [("AK8PFPuppi_JES_FlavorQCD", "jes_FlavorQCD_AK8")]
+        out += [(f"AK4PFchs_JES_FlavorPure{f}", f"jes_FlavorPure{f}_ak4") for f in JES_PURE_FLAVOURS]
+        out += [("AK8PFPuppi_JES_FlavorQCD", "jes_FlavorQCD_ak8")]
     return out
 
 
