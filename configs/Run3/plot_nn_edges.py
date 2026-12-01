@@ -48,6 +48,7 @@ def plot_edges(edges, out, title="Analysis quantile-defined SPANet bins", xlabel
     hep.cms.label("Preliminary", data=False, ax=ax, rlabel="(13 TeV)")
     fig.suptitle(title, fontsize="medium", y=1.0 + 0.25 / fig.get_size_inches()[1])
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
+    os.makedirs(os.path.dirname(out) or ".", exist_ok=True)
     fig.savefig(out, bbox_inches="tight")
     fig.savefig(os.path.splitext(out)[0] + ".png", bbox_inches="tight", dpi=150)
     plt.close(fig)

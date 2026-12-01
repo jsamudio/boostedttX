@@ -717,6 +717,8 @@ class MakeDataCard:
             self.histos[s] = {'sumw':sumw, 'sumw2':sumw2}
 
     def initialize_roofile(self):
+
+        os.makedirs(self.dc_dir, exist_ok=True)
         roo_dict = {}
         for y in self.years:
             roo_name = f'{self.dc_dir}/datacard_{self.tag}{y}.root'
