@@ -72,6 +72,10 @@ XSEC_DICT = {
     "TTBBto4Q": 19.0918, "TTBBtoLNu2Q": 17.3034, "TTBBto2L2Nu": 3.8286,
     # ttX
     "TTWJets": 0.4678, "TTTT": 0.009652, "THW": 0.0172, "THQ": 0.08362, "TZQ_ll": 0.07968,
+    # ttW, W -> l nu (TTLNu-1Jets; TTWJets above is the W -> qq sample). PLACEHOLDER as in
+    # datasets/ttw_lnu_definitions.json: 0.4678 x B(W->l nu) / B(W->qq) = 0.3258 / 0.6741; to replace
+    # with the XSDB / GenXSecAnalyzer value (the two samples have different generator settings)
+    "TTWToLNu": 0.2261,
     # single top
     "ST_tW_top-4Q": 19.9533, "ST_tW_top-LNu2Q": 19.29405, "ST_tW_top-2L2Nu": 4.6587,
     "ST_tW_antitop-4Q": 19.9533, "ST_tW_antitop-LNu2Q": 19.29405, "ST_tW_antitop-2L2Nu": 4.6587,
