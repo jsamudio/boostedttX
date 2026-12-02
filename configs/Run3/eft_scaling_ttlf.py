@@ -21,9 +21,9 @@ selection with the 2024 Xbb LP (analysis_years.XBB_WP_DICT), per-bin EFT/SM rati
 fallback (channel-level, then process-level ratio) and the diagonal mass-peak bins kept.
 
 Run 3 (2024): ported from configs/Run2/eft_scaling_ttlf.py. EFT samples: ttHSMEFT (TTH-1Jet SMEFTsim) and
-ttbbSMEFT, 2024, read from the per-chunk dumps of the EFT group (samples.GROUPS['EFT']['dump_dir']):
+ttbbSMEFT (private), ttZSMEFT (private NanoAOD of the central MiniAOD, TTZ_Central), 2024, read from the
+per-chunk dumps of the EFT group (samples.GROUPS['EFT']['dump_dir']):
     run_pipeline.py inference --groups EFT ...  ->  <dump_dir>/<dataset>/btag_mask/nominal/*.parquet
-There is no 2024 ttZ SMEFT sample: ttZ gets no entry, i.e. it stays at the SM in the EFT fit.
 
 Usage (after makeDatacard.py [--eft-ttbb] [--ttlf-cut 0.2 --ttlf-cr], from configs/Run3):
     python3 eft_scaling_ttlf.py --default                  # default cards
@@ -63,7 +63,7 @@ TOP_CHANNEL = "Zhpt3"
 BASE = "/cms/data/store/user/jsamudio/eftchunks/2024"
 PROCESSES = {
     "ttH": {"paths": [f"{BASE}/TTH-SMEFT_2024/btag_mask/nominal"], "gen_split": True},
-    # no 2024 ttZ SMEFT sample: ttZ is not scaled (SM)
+    "ttZ": {"paths": [f"{BASE}/TTZ-SMEFT_2024/btag_mask/nominal"], "gen_split": True},
     "tt_B": {"paths": [f"{BASE}/TTBB-SMEFT_2024/btag_mask/nominal"], "gen_split": False},
 }
 # Wilson coefficients and range of the nominal scaling files (EFTScaling.ipynb, Cell 2)

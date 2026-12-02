@@ -113,8 +113,9 @@ sample with another set stops the datacard step there. `analysis_years.XBB_WP_DI
 datacard cut) is provisional: LP 0.25, M / T as the SPANet model.
 
 ### EFT scaling
-SMEFT samples (2024): `ttHSMEFT` (TTH-1Jet SMEFTsim) and `ttbbSMEFT`; **no ttZ SMEFT sample**, so ttZ stays at
-the SM in the EFT fit. The `EFT` group dumps its columns per chunk (`samples.GROUPS['EFT']['dump_dir']`,
+SMEFT samples (2024): `ttHSMEFT` (TTH-1Jet SMEFTsim), `ttbbSMEFT` (private) and `ttZSMEFT` (our NanoAOD of the
+central MiniAOD, `TTZ_Central`; `datasets/ttZSMEFT.json` from `../common/build_dataset_local.py`, a pending
+dataset until built). The `EFT` group dumps its columns per chunk (`samples.GROUPS['EFT']['dump_dir']`,
 `/cms/data/store/user/jsamudio/eftchunks/2024/<dataset>/btag_mask/nominal`); `eft_scaling_ttlf.py` (ported
 from Run 2, selection with the 2024 LP of `XBB_WP_DICT`) reads them with the edges written by `makeDatacard.py`:
 `--default` (default cards, `combine_scaling_2024.json`, channels Zhpt1..3), `--cut 0.2` (two-step SR + CR,

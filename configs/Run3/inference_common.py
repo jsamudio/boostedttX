@@ -433,7 +433,7 @@ def build_config(group, eras=None, sample_list=None):
 
     workflow_options = {
         "process_labels": dict(samples.PROCESS_LABELS),
-        "signal_samples": samples.SIGNAL_SAMPLES + ["ttHSMEFT"],
+        "signal_samples": samples.SIGNAL_SAMPLES + samples.EFT_SIGNAL_SAMPLES,
         # reference muon: always the MUO trigger SF, whatever TRIGGER_SFS holds for the analysis
         "trigger_sfs": {era: {**sfs, "mu": "pog"} if reference_muon else sfs
                         for era, sfs in _resolve_trigger_sfs(eras).items()},

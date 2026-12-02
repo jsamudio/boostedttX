@@ -31,7 +31,9 @@ DATASET_JSONS = [
 # Dataset files built later (after a Rucio transfer) -> the sample they belong to. A missing file is
 # skipped, unless its sample is processed (then inference_common.dataset_jsons raises).
 #   TTWToLNu: ttW (W -> l nu) for the TTX sample, datasets/ttw_lnu_definitions.json
-PENDING_DATASET_JSONS = {"TTWToLNu": "TTX"}
+#   ttZSMEFT: central ttZ SMEFT NanoAOD (private Nano of the central MiniAOD), datasets/ttZSMEFT.json from
+#             common/build_dataset_local.py
+PENDING_DATASET_JSONS = {"TTWToLNu": "TTX", "ttZSMEFT": "ttZSMEFT"}
 
 # ---------------------------------------------------------------- sample groups
 # ttZ: there is no dedicated Z->bb sample in Run 3, so Z->bb comes from TTZToQQ (kept as signal);
@@ -53,7 +55,9 @@ TTBAR_VARIATION_SAMPLES = ([f"{s}_{v}" for s in ["TTToHadronic", "TTToSemiLepton
                            + [f"{s}_{v}" for s in ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu"] for v in TTBB_VARIATIONS])
 MINOR_SAMPLES = ["WJets", "DYJets", "SingleTop", "TTX", "VV"]
 QCD_SAMPLES = ["QCD"]
-EFT_SAMPLES = ["ttHSMEFT", "ttbbSMEFT"]
+EFT_SAMPLES = ["ttHSMEFT", "ttZSMEFT", "ttbbSMEFT"]
+# EFT signal samples: signal gen matching (genZHpt), signal columns and b-tag efficiency map
+EFT_SIGNAL_SAMPLES = ["ttHSMEFT", "ttZSMEFT"]
 DATA_SAMPLES = ["DATA_EGamma", "DATA_Muon"]
 # Trigger efficiency (orthogonal method in ttbar e-mu): dileptonic + semileptonic ttbar and both
 # data streams (the notebook uses one primary dataset per measurement)
@@ -71,7 +75,7 @@ XBBWP_SAMPLES = XBBWP_MISTAG_SAMPLES + XBBWP_SIGNAL_SAMPLES
 BTAG_EFF_GROUPS = {
     "ttLF_C": {"samples": ["TTToHadronic", "TTToSemiLeptonic", "TTTo2L2Nu"], "subsamples": ["tt+LF", "tt+C"]},
     "ttB":    {"samples": ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu", "ttbbSMEFT"], "subsamples": ["tt+B"]},
-    "signal": {"samples": SIGNAL_SAMPLES + ["ttHSMEFT"]},
+    "signal": {"samples": SIGNAL_SAMPLES + EFT_SIGNAL_SAMPLES},
     "minor":  {"samples": MINOR_SAMPLES + QCD_SAMPLES},
 }
 # Processed for the maps: the nominal MC of the analysis (QCD uses the 'minor' map)
@@ -125,7 +129,7 @@ GROUPS = {
 
 # ---------------------------------------------------------------- process labels
 PROCESS_LABELS = {
-    "ttHTobb": "ttH", "ttHToNonbb": "ttH", "ttHSMEFT": "ttH",
+    "ttHTobb": "ttH", "ttHToNonbb": "ttH", "ttHSMEFT": "ttH", "ttZSMEFT": "ttZ",
     "TTZToQQ": "ttZ", "TTLL": "ttZ", "TTNuNu": "ttZ",
     "WJets": "VJets", "DYJets": "VJets",
     "SingleTop": "SingleTop", "TTX": "ttX", "VV": "VV", "QCD": "QCD",
@@ -155,7 +159,7 @@ def subsample_names(sample):
 # ---------------------------------------------------------------- sample-specific output columns
 def extra_column_group(sample):
     """Which outvars list a sample exports on top of the common columns: 'sig', 'bkg' or None."""
-    if sample in SIGNAL_SAMPLES or sample == "ttHSMEFT":
+    if sample in SIGNAL_SAMPLES or sample in EFT_SIGNAL_SAMPLES:
         return "sig"
     if sample in TTBAR_SAMPLES or sample in TTBAR_VARIATION_SAMPLES or sample == "ttbbSMEFT":
         return "bkg"
