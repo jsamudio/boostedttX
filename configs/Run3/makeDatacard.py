@@ -52,15 +52,17 @@ isblind = True
 EFT_SCALE_TTBB = False
 
 # Two-step categorization (default off; --ttlf-cut on the command line). Per reco pT channel:
-#   signal region  (SR): ttlf / (s + ttbb + ttlf) < cut (ttlf_frac), binned in s / (s + ttbb) (column sigvsttbb_<model>,
-#                        signal-quantile edges from the SR events) x mass
+#   signal region  (SR): ttlf / (s + ttbb + ttlf) < cut (ttlf_frac), binned in the disc s / (s + ttbb + ttlf)
+#                        (signal-quantile edges from the SR events, nn_edges_disc_<model>_ttlf<cut>.json) x mass;
+#                        cards disc_..._ttlf<cut>SR_. At cut >= 1 this is the default analysis.
 #   control region (CR): ttlf / (s + ttbb + ttlf) >= cut, one bin of the disc x mass; written only with
 #                        --ttlf-cr, as separate cards, so that it can be combined (combineCards.py
 #                        SR=... CR=...), masked or unblinded on its own. With --ttlf-cr-shape the CR
-#                        is binned like the SR (s / (s + ttbb), SR edges), to validate the SR
-#                        discriminant in the CR; cards named sigvsttbb_..._ttlf<cut>CR_
-#   --ttlf-sr-disc: SR binned in the disc s / (s + ttbb + ttlf) instead (edges nn_edges_disc_<model>_ttlf<cut>.json,
-#                   cards disc_..._ttlf<cut>SR_); at cut >= 1 this is the default analysis
+#                        is binned like the SR (s / (s + ttbb), SR edges; needs --ttlf-sr-sigvsttbb), to validate
+#                        the SR discriminant in the CR; cards named sigvsttbb_..._ttlf<cut>CR_
+#   --ttlf-sr-sigvsttbb: SR binned in s / (s + ttbb) instead (column sigvsttbb_<model>, edges
+#                   nn_edges_sigvsttbb_<model>_ttlf<cut>.json, cards sigvsttbb_..._ttlf<cut>SR_); the SR default
+#                   before 2026-12-01
 # The cards get "ttlf<cut>SR_" / "ttlf<cut>CR_" in their names; the default cards are unchanged.
 TTLF_CUT = None
 # High-pT split of the SR (--pt600-bins K, K = 1 or 2): in the top pT channel (Zhpt3, > 450 GeV), events
@@ -872,8 +874,6 @@ class MakeDataCard:
         for name, (process, up, down) in TTBAR_MODELLING_LNN.items():
             lnN(name, [process], up, down, grps=('theo',))
 
-        self.write2dc('# Luminosity projection (freeze at fit time)\n')
-        self.write2dc('lumiscale rateParam * * 1 [0,10]\n')
 
         # ------------------------------------------------------------------
         self.write2dc(100*'-'+'\n')
@@ -1055,9 +1055,9 @@ if __name__ == '__main__':
     parser.add_argument('--ttlf-cr-shape', action='store_true',
                         help='with --ttlf-cr: bin the CR in s/(s+ttbb) with the SR edges instead of one disc bin '
                              '(cards get "sigvsttbb_" instead of "disc_" in their names)')
-    parser.add_argument('--ttlf-sr-disc', action='store_true',
-                        help='with --ttlf-cut: bin the SR in the disc s/(s+ttbb+ttlf) instead of s/(s+ttbb) '
-                             '(cards get "disc_" instead of "sigvsttbb_" in their names)')
+    parser.add_argument('--ttlf-sr-sigvsttbb', action='store_true',
+                        help='with --ttlf-cut: bin the SR in s/(s+ttbb) instead of the disc s/(s+ttbb+ttlf) '
+                             '(cards get "sigvsttbb_" instead of "disc_" in their names)')
     parser.add_argument('--argmax', action='store_true', default=ARGMAX,
                         help='categories by the highest SPANet score: ZH cards in the disc, TTB cards in the '
                              'ttbb score (cards get "argmaxZH_" / "argmaxTTB_" in their names)')
@@ -1070,10 +1070,11 @@ if __name__ == '__main__':
         parser.error('--ttlf-cr-shape needs --ttlf-cr')
     if args.pt600_bins and args.ttlf_cut is None:
         parser.error('--pt600-bins needs --ttlf-cut')
-    if args.ttlf_sr_disc and args.ttlf_cut is None:
-        parser.error('--ttlf-sr-disc needs --ttlf-cut')
-    if args.ttlf_sr_disc and args.ttlf_cr_shape:
-        parser.error('--ttlf-sr-disc and --ttlf-cr-shape: not supported together (same CR card names)')
+    if args.ttlf_sr_sigvsttbb and args.ttlf_cut is None:
+        parser.error('--ttlf-sr-sigvsttbb needs --ttlf-cut')
+    if args.ttlf_cr_shape and not args.ttlf_sr_sigvsttbb:
+        parser.error('--ttlf-cr-shape needs --ttlf-sr-sigvsttbb (with the SR in the disc, the CR shape card '
+                     'would have the name of the one-bin CR card)')
 
     from spanet_models import ACTIVE_MODELS     # one datacard per active SPANet model
     print('[WARNING] Run 3 numbers still to be set (makeDatacard.PLACEHOLDERS):\n  ' + '\n  '.join(PLACEHOLDERS))
@@ -1105,9 +1106,9 @@ if __name__ == '__main__':
         # (--ttlf-cr-shape: in s/(s+ttbb) with the SR edges)
         cut, ttlf = args.ttlf_cut, f'ttlf_score_{model}'
         suffix = f"ttlf{cut:g}".replace('.', 'p')
-        # --ttlf-sr-disc: SR in the disc (column in the pickles), edges from the SR signal
-        sr_nn = nn_name if args.ttlf_sr_disc else f'sigvsttbb_{model}'
-        derive = None if args.ttlf_sr_disc else (lambda df, m=model: df.assign(**{f'sigvsttbb_{m}': sig_vs_ttbb(df, m)}))
+        # SR in the disc (column in the pickles), edges from the SR signal; --ttlf-sr-sigvsttbb: in s/(s+ttbb)
+        sr_nn = f'sigvsttbb_{model}' if args.ttlf_sr_sigvsttbb else nn_name
+        derive = (lambda df, m=model: df.assign(**{f'sigvsttbb_{m}': sig_vs_ttbb(df, m)})) if args.ttlf_sr_sigvsttbb else None
         hist2d = DataCardShapes(pt_bins, mass_bins, nn=sr_nn, isblind=isblind, years=YEARS, common_binning=True,
                                 derive=derive, selection=lambda df, m=model: ttlf_frac(df, m) < cut)
         hist2d.save_edges(f'nn_edges_{sr_nn}_{suffix}.json')
