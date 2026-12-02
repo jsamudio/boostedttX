@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """
 EFT scaling (Combine interferenceModel JSON) for the SPANet categorizations of makeDatacard.py.
+Default cards (--default, makeDatacard.py without --ttlf-cut / --argmax): one region, the disc, edges
+nn_edges_disc_<model>.json, channels Zhpt1..3 (no prefix), output combine_scaling_<year>.json.
 Two-step (--ttlf-cut <cut> [--ttlf-cr [--ttlf-cr-shape]]):
     SR: ttlf / (s + ttbb + ttlf) <  cut, NN axis the disc s / (s + ttbb + ttlf), edges nn_edges_disc_<model>_ttlf<cut>.json
     CR: ttlf / (s + ttbb + ttlf) >= cut, one bin of the disc
@@ -157,6 +159,8 @@ def region_scores(col, model, cut, cr_shape=False, sr_disc=True):
     den_sr, den_cr = s + b, s + b + lf
     sr = np.where(den_sr > 0, s / np.where(den_sr > 0, den_sr, 1.0), 0.0)
     cr = np.where(den_cr > 0, s / np.where(den_cr > 0, den_cr, 1.0), 0.0)
+    if cut == "default":
+        return {"ALL": (np.ones(len(s), dtype=bool), cr)}
     if cut == "argmax":
         cat = np.argmax(np.column_stack([s, b, lf]), axis=1)
         return {"ZH": (cat == 0, cr), "TTB": (cat == 1, b), "LF": (cat == 2, cr)}
@@ -348,6 +352,7 @@ def main():
     scheme = ap.add_mutually_exclusive_group(required=True)
     scheme.add_argument("--cut", type=float, help="tt+LF/C score cut (makeDatacard.py --ttlf-cut)")
     scheme.add_argument("--argmax", action="store_true", help="argmax categories (makeDatacard.py --argmax)")
+    scheme.add_argument("--default", action="store_true", help="default cards (makeDatacard.py without --ttlf-cut)")
     ap.add_argument("--model", default="refactor_noOverlap_MultiWP", help="SPANet model of the scores")
     ap.add_argument("--edges", default=None,
                     help="--cut: SR edges JSON (default nn_edges_disc_<model>_ttlf<cut>.json from makeDatacard.py)")
@@ -359,15 +364,21 @@ def main():
                     help="--cut: SR in s/(s+ttbb) instead of the disc (cards made with --ttlf-sr-sigvsttbb)")
     ap.add_argument("--pt600-bins", type=int, choices=[1, 2], default=0,
                     help="--cut: high-pT split of the SR top channel (cards made with --pt600-bins)")
-    ap.add_argument("--channel-format", default="{region}_{channel}",
-                    help="channel names in the combined card (default SR_Zhpt1 ...)")
+    ap.add_argument("--channel-format", default=None,
+                    help="channel names in the combined card (default SR_Zhpt1 ...; --default: Zhpt1 ...)")
     ap.add_argument("--workers", type=int, default=4, help="1 = read serially")
     ap.add_argument("--all-wcs", action="store_true", help="every WC in the samples instead of DEFAULT_WCS")
     ap.add_argument("--min-events", type=int, default=20)
     ap.add_argument("--max-rel-err", type=float, default=0.3)
     args = ap.parse_args()
 
-    if args.argmax:
+    if args.default:
+        if args.no_cr or args.cr_shape or args.sr_sigvsttbb or args.pt600_bins:
+            ap.error("--default: no --no-cr / --cr-shape / --sr-sigvsttbb / --pt600-bins (one region)")
+        suffix, cut = "", "default"
+        edges = {"ALL": json.load(open(args.edges or f"nn_edges_disc_{args.model}.json"))}
+        cr_name = None
+    elif args.argmax:
         suffix, cut = "argmax", "argmax"
         edges = {"ZH": json.load(open(f"nn_edges_disc_{args.model}_argmaxZH.json")),
                  "TTB": json.load(open(f"nn_edges_ttbb_score_{args.model}_argmaxTTB.json"))}
@@ -393,23 +404,24 @@ def main():
     if args.cr_shape:
         suffix += "_CRshape"
         edges[cr_name] = edges["SR"]
-    elif not args.no_cr:
+    elif not args.no_cr and cr_name:
         edges[cr_name] = {y: {ch: [0.0, 1.0] for ch in CHANNELS} for y in years}
 
     by_region = read_inputs(args.model, cut, edges, n_workers=args.workers, cr_shape=args.cr_shape,
                             hp_bins=args.pt600_bins, sr_disc=not args.sr_sigvsttbb)
+    channel_format = args.channel_format or ("{channel}" if args.default else "{region}_{channel}")
     for year in sorted(years):
         entries, worst = [], 0.0
         for region in edges:
             print(f"--- {year} {region}")
             merged, meta = by_region[region][year]
             e, w = build_scaling(merged, meta,
-                                 lambda ch, r=region: args.channel_format.format(region=r, channel=ch),
+                                 lambda ch, r=region: channel_format.format(region=r, channel=ch),
                                  min_events=args.min_events, max_rel_err=args.max_rel_err,
                                  wcs=None if args.all_wcs else DEFAULT_WCS)
             entries += e
             worst = max(worst, w)
-        out = f"combine_scaling_{suffix}_{year}.json"
+        out = f"combine_scaling_{suffix + '_' if suffix else ''}{year}.json"
         with open(out, "w") as f:
             json.dump(entries, f, indent=1)
         print(f"Wrote {len(entries)} entries ({', '.join(edges)}) to {out}, worst closure {worst:.1e}")

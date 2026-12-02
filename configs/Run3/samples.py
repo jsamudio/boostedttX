@@ -107,7 +107,9 @@ GROUPS = {
     "minor":   {"samples": MINOR_SAMPLES},
     "variations": {"samples": TTBAR_VARIATION_SAMPLES},
     "qcd":     {"samples": QCD_SAMPLES},
-    "EFT":     {"samples": EFT_SAMPLES},
+    # per-chunk parquet dumps (EFT coefficients per event), read by eft_scaling_ttlf.py
+    "EFT":     {"samples": EFT_SAMPLES,
+                "dump_dir": "/cms/data/store/user/jsamudio/eftchunks/{era}/"},
     "data":    {"samples": DATA_SAMPLES, "is_data": True},
     # Pass 1, electron trigger efficiency: muon trigger = reference -> Muon data, reference muon
     "trigeff_ele": {"samples": TRIGEFF_MC_SAMPLES + ["DATA_Muon"], "selection": "trigeff",

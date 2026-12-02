@@ -112,6 +112,15 @@ against their references. `pdf_uncertainty.py` knows the UL PDF sets (103 / 101 
 sample with another set stops the datacard step there. `analysis_years.XBB_WP_DICT` (the LP is the
 datacard cut) is provisional: LP 0.25, M / T as the SPANet model.
 
+### EFT scaling
+SMEFT samples (2024): `ttHSMEFT` (TTH-1Jet SMEFTsim) and `ttbbSMEFT`; **no ttZ SMEFT sample**, so ttZ stays at
+the SM in the EFT fit. The `EFT` group dumps its columns per chunk (`samples.GROUPS['EFT']['dump_dir']`,
+`/cms/data/store/user/jsamudio/eftchunks/2024/<dataset>/btag_mask/nominal`); `eft_scaling_ttlf.py` (ported
+from Run 2, selection with the 2024 LP of `XBB_WP_DICT`) reads them with the edges written by `makeDatacard.py`:
+`--default` (default cards, `combine_scaling_2024.json`, channels Zhpt1..3), `--cut 0.2` (two-step SR + CR,
+`combine_scaling_ttlf0p2_2024.json`, channels SR_/CR_Zhpt1..3) or `--argmax`. tt_B is scaled, so the cards need
+`--eft-ttbb`. Rerun after every `makeDatacard.py` run.
+
 ## SPANet training inputs
 
 Everything that defines the training inputs is in `spanet_training.py`: samples and subsamples,
