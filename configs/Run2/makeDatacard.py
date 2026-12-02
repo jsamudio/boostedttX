@@ -252,7 +252,7 @@ class ShapeSystematic(Systematic):
     df       = None
 
     def __init__(self, name, stype, subtype, process_ids, value, up=None, down=None, info=None, extraQC=False,
-                 nominal=None, tag=None):
+                 nominal=None, tag=None, symmetrize=False):
         super().__init__(name, stype, process_ids, value, info)
         self.up     = up
         self.down   = down
@@ -260,6 +260,8 @@ class ShapeSystematic(Systematic):
         self.subtype = subtype
         self.extraQC = extraQC
         self.nominal = nominal      # explicit nominal column; default: derived from the 'up' name
+        # one-sided variation (Down column = nominal): Down template = 2 * nominal - Up, per bin
+        self.symmetrize = symmetrize
 
     def get_shape(self):
         fun_dict = {'mcstat' :self.makeMCStatHist,
@@ -350,6 +352,15 @@ class ShapeSystematic(Systematic):
                         w_var = w_var * self.norm_factor(y, process, ud)
                     sumw, sumw2 = self.get_sumw_sumw2(df,w_var,y)
                     self.histos[f'{process}_{y}_{self.name}{ud_str}'] = {'sumw':sumw, 'sumw2':sumw2}
+                if self.symmetrize:
+                    # One-sided uncertainty (e.g. top pT: reweighting on vs off, Down = nominal): the Down
+                    # template mirrors the Up shift bin by bin, Down = 2 * nominal - Up (clipped at 0), so
+                    # +-1 sigma = +-(Up - nominal) and combine's interpolation stays monotonic. No event is
+                    # reweighted twice. MC stat. of Down: that of the nominal.
+                    nom_sumw, nom_sumw2 = self.get_sumw_sumw2(df, weight, y)
+                    up_sumw = self.histos[f'{process}_{y}_{self.name}Up']['sumw']
+                    self.histos[f'{process}_{y}_{self.name}Down'] = {
+                        'sumw': np.clip(2 * nom_sumw - up_sumw, 0, None), 'sumw2': nom_sumw2}
 
     def makeMCStatHist(self):
         for process in self.ids:
@@ -774,7 +785,7 @@ class MakeDataCard:
             for g in grps:
                 groups[g].append(name)
 
-        def weight_shape(name, subtype, procs, up, down, grps, nominal=None, extraQC=False):
+        def weight_shape(name, subtype, procs, up, down, grps, nominal=None, extraQC=False, symmetrize=False):
             cols = [up, down] + ([nominal] if nominal else [])
             procs_ok = self.procs_with_columns(procs, cols, re.findall(YEAR_RE, name) or None)
             skipped = [p for p in procs if p not in procs_ok]
@@ -783,7 +794,7 @@ class MakeDataCard:
             if not procs_ok:
                 return
             self.histos = ShapeSystematic(name, 'shape', subtype, procs_ok, 1, up, down, extraQC=extraQC,
-                                          nominal=nominal).get_shape()
+                                          nominal=nominal, symmetrize=symmetrize).get_shape()
             for g in grps:
                 groups[g].append(name)
 
@@ -880,8 +891,9 @@ class MakeDataCard:
         # Modeling: top pT reweighting, parton shower, scales, PDF
         for name, (_, process, _, _) in TT_CATEGORY_XSEC_UNC.items():
             weight_shape(name, 'up/down', [process], f'{name}_up', f'{name}_down', ('theo',))
+        # top pT: reweighting off (Up) vs on (nominal), one-sided in the pickles; Down mirrored per bin
         weight_shape('toppt', 'up/down', ttbar_mc, 'topptWeight_Up', 'topptWeight_Down', ('theo',),
-                     nominal='topptWeight')
+                     nominal='topptWeight', symmetrize=True)
         weight_shape('isr_tt',   'ps',          ['TTBar'], 'isr_up', 'isr_down', ('theo',), extraQC=True)
         weight_shape('fsr_tt',   'ps',          ['TTBar'], 'fsr_up', 'fsr_down', ('theo',), extraQC=True)
         weight_shape('isr_ttbb', 'ps',          ['tt_B'],  'isr_up', 'isr_down', ('theo',), extraQC=True)
