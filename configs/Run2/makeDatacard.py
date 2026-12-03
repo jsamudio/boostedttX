@@ -925,10 +925,11 @@ class MakeDataCard:
 
         # ------------------------------------------------------------------
         self.write2dc(100*'-'+'\n')
+        # Float tt_B normalization: one parameter per run (13 / 13.6 TeV), common to all channels,
+        # regions and years of the run, so a combined Run 2 + Run 3 card keeps them separate
         self.write2dc('# Float tt_B normalization\n')
-        self.write2dc('CMS_ttbbnorm rateParam * tt_B 1 [0.0,5.0]\n')
-        #groups['theo'].append('CMS_ttbbnorm')
-        groups['ttbbnorm'].append('CMS_ttbbnorm')
+        self.write2dc('CMS_ttbbnorm_13TeV rateParam * tt_B 1 [0.0,5.0]\n')
+        groups['ttbbnorm'].append('CMS_ttbbnorm_13TeV')
         self.write2dc(100*'-'+'\n')
         self.write2dc('# MC Stats uncertainties\n')
         self.write2dc('* autoMCStats 10 0  1\n')

@@ -5,7 +5,7 @@ uncertainties of the card, bin by bin. One figure, one panel per pT channel:
 
   x       datacard bin (NN bin x mass bin, as in the card)
   y       variation / nominal, each variation scaled to the nominal total (shape only: the tt_B
-          normalization floats in the fit, CMS_ttbbnorm), or with the rate kept (--keep-rate)
+          normalization floats in the fit, CMS_ttbbnorm_13TeV), or with the rate kept (--keep-rate)
   band    the other tt_B theory uncertainties of the card in quadrature: per bin, for each shape
           nuisance the larger of |Up/Nom - 1| and |Down/Nom - 1|, summed in quadrature; with
           --keep-rate also the rate-only (lnN) ones, so the band is their full rate + shape size

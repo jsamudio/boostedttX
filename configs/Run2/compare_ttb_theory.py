@@ -8,7 +8,7 @@ optionally, the per-datacard-bin hdamp yields of compare_hdamp_dctr.py --export 
 years). For each nuisance acting on the process (lnN and shape, theory group by default):
 
   rate      Up / nominal and Down / nominal summed over all channels (lnN: its kappas), and per channel.
-            Note: tt_B floats (CMS_ttbbnorm rateParam), so a common rate is absorbed by the fit.
+            Note: tt_B floats (CMS_ttbbnorm_13TeV rateParam), so a common rate is absorbed by the fit.
   shape     what the free normalization cannot absorb: the variation scaled to the nominal total,
             s_i = (Up_i / rate) / Nom_i - 1 over all bins of all channels, summarized as
               rms    yield-weighted RMS of s_i (%)
