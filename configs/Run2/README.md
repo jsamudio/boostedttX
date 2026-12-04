@@ -51,10 +51,26 @@ exported collections / fields (`EXPORT`) and the SPANet inputs (`SPANET_INPUTS`)
 python3 run_pipeline.py inference --backend pbs --groups spanet --eras 2016_PreVFP 2016_PostVFP 2017 2018
 python3 ../common/make_spanet_configs.py                             # spanet/*.yaml
 cd ../spanet_inputs
-python3 coffea_to_parquet_script.py -c ../Run2/spanet/features_parquet.yaml \
-    -i ../Run2/outputs/nominal/spanet/output_all.coffea -o <dir>/run2.parquet --cat spanet
+for f in ../Run2/outputs/nominal/spanet/merged/*.coffea; do      # PBS per-dataset merge
+    python3 coffea_to_parquet_script.py -c ../Run2/spanet/features_parquet.yaml \
+        -i "$f" -o <dir>/run2_$(basename "$f" .coffea).parquet --cat spanet
+done
 python3 parquet_to_h5.py -c ../Run2/spanet/features_h5.yaml -i <dir>/run2_*.parquet -o <dir>/run2.h5
 ```
+
+Training with an independent test set (as Run 3): `parquet_to_h5.py` writes `run2_train_<N>.h5` and
+`run2_test_<N>.h5` (`FRAC_TRAIN`); the options `../spanet_inputs/options_files/options_run3.json` (Run 2
+hyperparameters, no file keys) take the validation from the last 5% of the training file, so the test
+file is never used in the training, the checkpoint choice or the early stopping:
+
+```bash
+cd ../../SPANet      # environment with torch and spanet
+python3 -m spanet.train -of ../configs/spanet_inputs/options_files/options_run3.json \
+    -ef ../configs/Run2/spanet/event_info.yaml -tf <dir>/run2_train_<N>.h5 -l spanet_output -n run2 -g 1
+python3 ../configs/spanet_inputs/overtraining_check.py -l spanet_output/run2/version_0 -t <dir>/run2_test_<N>.h5
+python3 -m spanet.export spanet_output/run2/version_0 <model>.onnx   # no --input-log-transform: spanet_inference applies log(1+pT)
+```
+Then add the entry printed by `make_spanet_configs.py` to `spanet_models.py` and `ACTIVE_MODELS`.
 
 - Workflow `spanet_training_workflow.py`: the analysis objects, the selection variables (all AK4
   jets, as the analysis), the event-level inputs, then the training category and the gen matching
@@ -64,8 +80,10 @@ python3 parquet_to_h5.py -c ../Run2/spanet/features_h5.yaml -i <dir>/run2_*.parq
   and centrality over the lepton, the candidate fat jet and the AK4 jets outside it; the number of AK4
   jets and of b-tagged jets per working point (`COUNT_CLEAN_JETS`: only jets outside the candidate).
 - `make_spanet_configs.py` also writes `spanet/event_info_inputs.yaml` (the INPUTS section of the
-  SPANet event-info file), warns if `SPANET_INPUTS` uses inputs the inference does not feed, and prints
-  the `spanet_models.py` entry for the trained model.
+  SPANet event-info file) and the complete event-info file `spanet/event_info.yaml` (`EVENT_TOPOLOGY`:
+  t1 = q1 q2 b, t2 = b, classification `signal`, as `../spanet_inputs/event_files/trainingfile.yaml`),
+  warns if `SPANET_INPUTS` uses inputs the inference does not feed, and prints the `spanet_models.py`
+  entry for the trained model.
 
 The old training export (`testconf_spanet.py`, `zhbbworkflow_spanet.py`) is kept for comparison;
 the current model `noOverlap_MultiWP` was trained with it.

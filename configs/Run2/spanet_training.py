@@ -134,6 +134,14 @@ SPANET_INPUTS = {
     "Event":  ("events",       list(EVENT_FEATURES)),
 }
 PARTICLES = ["t1", "t2", "h"]       # assignment targets (h5.py: t1 = hadronic top, t2 = leptonic b, h = prov 1)
+
+# SPANet event topology of the event-info file (make_spanet_configs.py -> spanet/event_info.yaml):
+# assignment targets among the Jet inputs and their permutations, and the classification target, as in
+# the event file of the current models (spanet_inputs/event_files/trainingfile.yaml) and in Run 3. The
+# H/Z b jets are not targets (inside the candidate, removed by CLEAN_JETS; the h targets are unused).
+EVENT_TOPOLOGY = {"t1": ["q1", "q2", "b"], "t2": ["b"]}
+EVENT_PERMUTATIONS = {"t1": [["q1", "q2"]]}
+EVENT_CLASSIFICATIONS = ["signal"]
 FRAC_TRAIN = 0.8
 
 # What the inference (spanet_inference.onnx_inference) can feed: Jet / FatJet / Event any subset (the
