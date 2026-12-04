@@ -2,8 +2,9 @@
 # configs/common/met_calibration.METType1Calibrator after the type-1 recomputation, data and MC,
 # nominal and every variation. Corrections {pt,phi}_metphicorr_pfmet_{data,mc}(met_pt, met_phi, npvs, run).
 # Pinned to the jsonpog version of 2026-11-11 (the one you checked for 2018).
+# 2026-12-03: not applied (decided against adding the MET XY correction; apply: true to enable).
 met_xy_correction:
-  apply: true
+  apply: false
   files:
     '2016_PreVFP':  /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2016preVFP-UL-NanoAODv9/2026-11-11/met.json.gz
     '2016_PostVFP': /cvmfs/cms-griddata.cern.ch/cat/metadata/JME/Run2-2016postVFP-UL-NanoAODv9/2026-11-11/met.json.gz
