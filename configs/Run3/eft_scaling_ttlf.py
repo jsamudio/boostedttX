@@ -68,7 +68,7 @@ PROCESSES = {
 }
 # Wilson coefficients and range of the nominal scaling files (EFTScaling.ipynb, Cell 2)
 DEFAULT_WCS = ["chq1", "chq3", "cht", "chtbre", "ctwre", "ctbre", "cthre", "cbwre", "cqq8", "cqtqb1re",
-               "ctb1", "cqb1", "ctb8", "cqtqb8re", "cqq1", "cqt1", "cqt8"]
+               "ctb1", "cqb1", "ctb8", "cqb8", "cqtqb8re", "cqq1", "cqt1", "cqt8"]
 WC_RANGE = (-40, 40)
 
 DIAGONAL = {"Zhpt1": 1, "Zhpt2": 2, "Zhpt3": 3}   # reco channel -> matching gen-pT bin index
