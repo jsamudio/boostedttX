@@ -27,8 +27,14 @@ statistics) and the merged background; in a merged group each class has the same
 ratio and pull: a training-specific gain in high-score efficiency (what would bias the templates)
 shows as positive pulls for train and not for validation.
 
-Outputs: <outdir>/overtraining_<score>.png/.pdf (one panel per group), overtraining_summary.csv
-(chi2, KS) and overtraining_thresholds.csv; both tables are also printed.
+Global metrics per set: classification loss (cross entropy, class-balanced as in the training, so on the
+scale of the loss curves of plot_training_losses.py), accuracy (highest score = true class) and the AUC
+of disc (signal classes vs the others), with the ROC curves. These are averages over all events: they do
+not resolve a difference in the tails, which the threshold table does.
+
+Outputs: <outdir>/overtraining_<score>.png/.pdf (one panel per group), overtraining_roc.png/.pdf,
+overtraining_summary.csv (chi2, KS), overtraining_thresholds.csv and overtraining_metrics.csv (loss,
+accuracy, AUC); the tables are also printed.
 """
 import argparse
 import csv
@@ -104,6 +110,30 @@ def efficiency(passed, w):
     e = w[passed].sum() / tot
     var = ((w[passed] ** 2).sum() * (1 - e) ** 2 + (w[~passed] ** 2).sum() * e ** 2) / tot ** 2
     return float(e), float(np.sqrt(var))
+
+
+def roc(score, is_sig, w):
+    """Weighted ROC: background and signal efficiency for thresholds from high to low, and the area."""
+    o = np.argsort(-score, kind="mergesort")
+    s, sig, w = score[o], is_sig[o], w[o]
+    last = np.r_[np.diff(s) != 0, True]                 # one point per distinct score
+    tp, fp = np.cumsum(w * sig)[last], np.cumsum(w * ~sig)[last]
+    tpr, fpr = np.r_[0.0, tp / tp[-1]], np.r_[0.0, fp / fp[-1]]
+    return fpr, tpr, float(np.sum(np.diff(fpr) * (tpr[1:] + tpr[:-1]) / 2))
+
+
+def global_metrics(scores, y, w, signal_classes):
+    """Classification loss, accuracy and disc AUC of one set. Loss: cross entropy -log p(true class),
+    class-balanced as in the training (balance_classifications: mean over classes of the per-class mean),
+    so it is on the scale of the loss curves. Accuracy: highest score = true class (all classes).
+    AUC: disc, signal classes vs the others."""
+    p = scores / scores.sum(axis=1, keepdims=True)
+    ce = -np.log(np.clip(p[np.arange(len(y)), y], 1e-12, None))
+    loss = np.mean([np.average(ce[y == c], weights=w[y == c]) for c in np.unique(y)])
+    acc = np.average(np.argmax(p, axis=1) == y, weights=w)
+    disc = p[:, signal_classes].sum(axis=1)
+    fpr, tpr, auc = roc(disc, np.isin(y, signal_classes), w)
+    return {"loss": float(loss), "accuracy": float(acc), "auc": auc}, (fpr, tpr)
 
 
 def chi2(a, b):
@@ -269,6 +299,38 @@ def main():
         writer.writeheader()
         writer.writerows(trows)
     print(f"Wrote {tpath}")
+
+    # global loss / accuracy / AUC per set and the ROC curves
+    mrows, rocs = [], {}
+    for k, (s, y, w) in sets.items():
+        wk = w if args.weights == "physics" else np.ones_like(w)
+        m, rocs[k] = global_metrics(s, y, wk, args.signal_classes)
+        mrows.append({"set": k, "events": len(y), **m})
+    print(f"\n{'set':>12} {'events':>9} {'loss':>8} {'accuracy':>9} {'AUC':>8}   (loss: class-balanced cross "
+          f"entropy; accuracy: {n_cls} classes; AUC: disc, signal vs background)")
+    for r in mrows:
+        print(f"{r['set']:>12} {r['events']:>9} {r['loss']:8.4f} {100 * r['accuracy']:8.2f}% {r['auc']:8.4f}")
+    mpath = os.path.join(args.outdir, "overtraining_metrics.csv")
+    with open(mpath, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(mrows[0]))
+        writer.writeheader()
+        writer.writerows(mrows)
+    fig, ax = plt.subplots(figsize=(5.5, 5))
+    for (k, (fpr, tpr)), color in zip(rocs.items(), ("#1f77b4", "#2ca02c", "black")):
+        auc = next(r["auc"] for r in mrows if r["set"] == k)
+        ax.plot(tpr, fpr, color=color, lw=1.4, ls="--" if k == "test" else "-", label=f"{k} (AUC {auc:.4f})")
+    ax.set_yscale("log")
+    ax.set_ylim(1e-3, 1)
+    ax.set_xlim(0, 1)
+    ax.set_xlabel("signal efficiency")
+    ax.set_ylabel("background efficiency")
+    ax.grid(alpha=0.3)
+    ax.legend(loc="lower right", fontsize=8)
+    ax.set_title(f"ROC, disc ({os.path.basename(os.path.normpath(args.log_dir))})", fontsize=10)
+    for ext in ("png", "pdf"):
+        fig.savefig(os.path.join(args.outdir, f"overtraining_roc.{ext}"), bbox_inches="tight")
+    plt.close(fig)
+    print(f"Wrote {mpath} and {args.outdir}/overtraining_roc.png/.pdf")
 
     print(f"\n{'score':>12} {'true':>26} {'comparison':>20} {'chi2/ndf':>12} {'KS p':>9}")
     for r in rows:
