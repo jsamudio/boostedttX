@@ -30,11 +30,14 @@ AN_SETTINGS = {
         "era_label": "Run 2",                     # label of the years together (edges plot)
         "file_label": "Run2",                     # suffix of the AN file names
         "com": 13,
+        "lumi_label": "138",                      # fb-1, luminosity label of the summed-years figures
         # notebooks
         "coffea_dir": "outputs/nominal",          # DataVsMC: run_pipeline.py layout <dir>/<group>/merged/*.coffea
         "datamc_xbb": ["none", "LP"],             # Data/MC appendix: one run per Xbb selection (NB_XBB_WP)
         "scores_xbb": "LP",                       # SPANet score plots (MC only) from this selection
-        "trigeff_dir": "outputs/trigeff/{year}/nominal/trigeff_{lepton}",   # TrigEff COFFEA_DIR per year
+        "trigeff_dir": "outputs/trigeff/{year}/nominal/trigeff_{lepton}",   # TrigEff COFFEA_DIR per era
+        # trigger SFs are derived and applied per era (ele/muon_trig_sf_<era>.json.gz): one row per era
+        "trigger_eras": ["2016_PreVFP", "2016_PostVFP", "2017", "2018"],
     },
     "Run3": {
         "model": "run3_refactor",
@@ -44,6 +47,7 @@ AN_SETTINGS = {
         "era_label": "2024",
         "file_label": "2024",
         "com": 13.6,
+        "lumi_label": "109.8",
         "coffea_dir": "outputs/nominal",
         "datamc_xbb": ["none", "0.5"],            # the AN appendix: no cut and XbbVsQCD > 0.5
         "datamc_channel": "all",
@@ -93,6 +97,16 @@ class Context:
     def pickles(self):
         return [self.pickle_dir.format(year=y) for y in self.years]
 
+    @property
+    def lumi_label(self):
+        """Luminosity label [fb-1] of the years together (AN_SETTINGS lumi_label, else 3 digits)."""
+        return self.settings.get("lumi_label") or f"{self.lumi:.3g}"
+
+    @property
+    def trigger_eras(self):
+        """Eras of the trigger figures (AN_SETTINGS trigger_eras, else the years)."""
+        return list(self.settings.get("trigger_eras") or self.years)
+
     def w(self, name):
         return os.path.join(self.work, name)
 
@@ -130,7 +144,7 @@ class Figure:
     note: str = ""
 
 
-# ---------------------------------------------------------------- Run 2, analysis stage
+# ---------------------------------------------------------------- analysis stage
 def _zh_mass_outputs(c):
     stem = f"zh_mass_{c.model}_{c.ttlf_tag}SR" if c.ttlf_cut is not None else f"zh_mass_{c.model}"
     return {f"mass/zh_mass_top2_Zhpt{i}_{c.file_label}.pdf": f"{stem}_top2_Zhpt{i}.pdf" for i in (1, 2, 3)}
@@ -167,7 +181,7 @@ def _templates_commands(c):
         commands.append([c.python, os.path.join(COMMON, "sum_datacards.py"), *cards, "-o", out])
         summed.append(out + ".txt")
     cmd = [c.python, os.path.join(COMMON, "plot_templates.py"), *summed, "--merge",
-           "--lumi", f"{c.lumi:.3g}", "--com", f"{c.com:g}", "--stat-only", "--out", c.w("templates.pdf")]
+           "--lumi", c.lumi_label, "--com", f"{c.com:g}", "--stat-only", "--out", c.w("templates.pdf")]
     if c.ttlf_cut is not None:
         cmd += ["--edges", c.edges, "-", "--region-labels", "Signal-enriched region",
                 "$t\\bar{t}$+LF/C-\nenriched region"]
@@ -184,18 +198,20 @@ FIGURES = [
         commands=_zh_mass_commands,
         inputs=lambda c: [c.edges, *c.pickles()],
         note="Z/H mass in the two highest SPANet bins of the signal-enriched region, per pT channel"),
-    Figure(
-        key="nn_edges", label="fig:spanet_bin_edges", run="Run2", stage="analysis",
+    *[Figure(
+        key="nn_edges", label="fig:spanet_bin_edges" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
+        run=run, stage="analysis",
         outputs=lambda c: {f"spanet/nn_edges_{c.file_label}.pdf": "nn_edges.pdf"},
         commands=_edges_commands,
         inputs=lambda c: [c.edges],
-        note="SPANet bin edges of the signal-enriched region (common binning: drawn once)"),
-    Figure(
-        key="templates", label="fig:templates", run="Run2", stage="analysis",
+        note="SPANet bin edges of the signal-enriched region (common binning: drawn once)") for run in ("Run2", "Run3")],
+    *[Figure(
+        key="templates", label="fig:templates" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
+        run=run, stage="analysis",
         outputs=lambda c: {f"templates/templates_{c.file_label}.pdf": "templates.pdf"},
         commands=_templates_commands,
         inputs=lambda c: [c.edges, *(card for cards in _template_cards(c).values() for card in cards)],
-        note="pre-fit templates of both regions, years summed (sum_datacards.py)"),
+        note="pre-fit templates of both regions (several years: summed with sum_datacards.py)") for run in ("Run2", "Run3")],
     Figure(
         key="spanet_performance", label="fig:spanet_performance", run="Run2", stage="analysis",
         outputs=lambda c: {f"spanet/roc_{c.file_label}.pdf": f"roc_{c.model}_Run2.pdf",
@@ -214,19 +230,19 @@ def _trigger_figure(run, lepton, Lep):
 
     def outputs(c):
         out = {}
-        for y in c.years:
+        for y in c.trigger_eras:
             out[f"trigger/MC_{Lep}_Eff_{y}.pdf"] = f"MC_{Lep}_Eff_{y}.pdf"
             out[f"trigger/Data_{Lep}_Eff_{y}.pdf"] = f"Data_{Lep}_Eff_{y}.pdf"
             out[f"trigger/{Lep}_Sf_{y}.pdf"] = f"{Lep}_SF_{y}.pdf"       # the AN spells it _Sf
         return out
 
     return Figure(
-        key=f"trigger_{lepton}", label=f"fig:trigger:{lepton}eff{{mc,data}}, fig:trigger:{lepton}sf", run=run,
-        stage="notebook", outputs=outputs,
+        key=f"trigger_{lepton}", run=run, stage="notebook", outputs=outputs,
+        label=f"fig:trigger:{lepton}eff{{mc,data}}, fig:trigger:{lepton}sf" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
         commands=lambda c: [c.notebook("TrigEff.ipynb", f"YEAR={y}", f"COFFEA_DIR={directory(c, y)}",
-                                       f"PLOT_DIR={c.work}", "WRITE_SF=0", tags=[lepton]) for y in c.years],
-        inputs=lambda c: [trigeff_inputs(directory(c, y)) for y in c.years],
-        note=f"{Lep} trigger efficiencies (data, MC) and SFs per year (TrigEff.ipynb, plots only)")
+                                       f"PLOT_DIR={c.work}", "WRITE_SF=0", tags=[lepton]) for y in c.trigger_eras],
+        inputs=lambda c: [trigeff_inputs(directory(c, y)) for y in c.trigger_eras],
+        note=f"{Lep} trigger efficiencies (data, MC) and SFs per era (TrigEff.ipynb, plots only)")
 
 
 def _datamc_figure(run, year):
@@ -273,6 +289,8 @@ def _datamc_figure(run, year):
 FIGURES += [
     _trigger_figure("Run2", "ele", "Ele"),
     _trigger_figure("Run2", "mu", "Mu"),
+    _trigger_figure("Run3", "ele", "Ele"),
+    _trigger_figure("Run3", "mu", "Mu"),
     *[_datamc_figure("Run2", y) for y in AN_SETTINGS["Run2"]["years"]],
     _datamc_figure("Run3", "2024"),
 ]

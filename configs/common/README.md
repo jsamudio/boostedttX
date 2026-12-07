@@ -34,11 +34,14 @@ inputs); the AN file names do not contain the model (it is in `an_figures/MANIFE
 `Figure` entry in `an_figures.FIGURES`. Stages:
 - `analysis`: plot scripts on pickles, edges and cards (Z/H mass, SPANet edges, templates, ROC/score).
 - `notebook`: `DataVsMC.ipynb` (Data/MC appendix; Run 2 also the MC-only SPANet scores) and `TrigEff.ipynb`
-  (trigger efficiencies and SFs) of Run 2 and Run 3, run by `run_notebook.py` with their `NB_*` parameters
+  (trigger efficiencies and SFs; Run 2 per era, 2016 PreVFP / PostVFP separate, as the SFs) of Run 2 and Run 3, run by `run_notebook.py` with their `NB_*` parameters
   (era, Xbb selection, plots, output directory, input directory). TrigEff runs with `WRITE_SF=0`: plots only,
   the trigger SF files read by the analysis are not rewritten. Interactively the notebooks behave as before
   (the defaults are the values written in them). The Run 2 Data/MC pages leave out the SPANet scores (blind).
-- `combine`: fits and scans (to come).
+- `combine`: fits and scans (on hold).
+
+Run 3 has the edges, templates, trigger and Data/MC figures (`--runs Run3`); the Z/H mass and ROC/score
+scripts exist for Run 2 only. Figures not in the AN yet are marked so in `--list` (label).
 
 ## Running an analysis on PBS
 

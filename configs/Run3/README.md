@@ -66,6 +66,9 @@ Same chain as Run 2 without `btag_norm.py` (the fixed-WP SFs need no normalizati
 
     python3 run_pipeline.py pickle norms datacard --groups signal bkg minor [--jec-variations JMSJMR ...]
 
+AN figures (SPANet edges, templates, trigger plots, Data/MC 2024): `python3 ../common/make_an_plots.py --runs Run3`
+(see `../common/README.md`).
+
 Shape-variation runs (`--jec-variations`, MC only): jet variations (`JES_Total`, `JER`, the JES sources),
 `JMSJMR` (fatjet mass), `METUnclust` (PUPPI MET unclustered energy, pocket-coffea's `met_type1_calibration`:
 the NanoAOD `PuppiMET_ptUnclusteredUp/Down` shift added to the recomputed MET) and `EleScaleSmear` (electron
