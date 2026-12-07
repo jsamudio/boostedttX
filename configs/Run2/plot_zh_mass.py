@@ -15,7 +15,7 @@ binning (nn_edges_disc_<model>.json, written by makeDatacard.py), in three selec
 
 --ttlf-cut C: only the signal-enriched region of the two-step categorization (normalized tt+LF/C score
 D_LF < C, datacard_shapes.ttlf_frac, as makeDatacard.py --ttlf-cut), with its SPANet bin edges
-(default nn_edges_disc_<model>_ttlf<C>.json).
+(default nn_edges_disc_<model>_ttlf<C>.json). --com sets the centre-of-mass energy label (default 13 TeV).
 
 Writes <outdir>/zh_mass_<model>_<selection>_Zhpt<i>.pdf (and .png); with --ttlf-cut
 <outdir>/zh_mass_<model>_ttlf<C>SR_<selection>_Zhpt<i>.pdf.
@@ -127,7 +127,7 @@ def score_label(edges, years, channel, selection):
         return f"SPANet score {next(iter(per_year.values()))}"
     return "SPANet score\n" + "\n".join(f"  {y}: {t}" for y, t in per_year.items())
 
-def plot(df, channel, selection, lumi, out, score_text):
+def plot(df, channel, selection, lumi, out, score_text, com=13):
     plt.style.use(hep.style.CMS)
     fig, ax = plt.subplots(figsize=(10, 8))
     stack, labels, colors = [], [], []
@@ -161,7 +161,7 @@ def plot(df, channel, selection, lumi, out, score_text):
     ax.set_xlabel(r"$m_{reg}^{Z/H\ cand.}$ [GeV]")
     ax.set_ylabel(f"Events / {MASS_BINS[1] - MASS_BINS[0]:g} GeV")
     ax.legend(ncol=1, fontsize="x-small", loc="upper right")
-    hep.cms.label("Preliminary", data=False, lumi=round(lumi), com=13, ax=ax)
+    hep.cms.label("Preliminary", data=False, lumi=round(lumi), com=com, ax=ax)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     fig.savefig(out, bbox_inches="tight")
     fig.savefig(os.path.splitext(out)[0] + ".png", bbox_inches="tight", dpi=150)
@@ -177,6 +177,7 @@ def main():
                     help="NN edges JSON (default: nn_edges_disc_<model>.json, with --ttlf-cut nn_edges_disc_<model>_ttlf<C>.json)")
     ap.add_argument("--ttlf-cut", type=float, default=None,
                     help="signal-enriched region only: D_LF < cut (two-step categorization)")
+    ap.add_argument("--com", type=float, default=13, help="centre-of-mass energy label [TeV]")
     ap.add_argument("-o", "--outdir", default="plots/zh_mass")
     args = ap.parse_args()
 
@@ -200,7 +201,7 @@ def main():
             if args.ttlf_cut is not None:
                 text = rf"$D_{{LF}} < {args.ttlf_cut:g}$" + "\n" + text
             plot(selected[selected["channel"] == channel], channel, selection, lumi,
-                 os.path.join(args.outdir, f"{stem}_{selection}_Zhpt{channel}.pdf"), text)
+                 os.path.join(args.outdir, f"{stem}_{selection}_Zhpt{channel}.pdf"), text, args.com)
 
 
 if __name__ == "__main__":

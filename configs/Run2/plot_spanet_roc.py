@@ -11,7 +11,8 @@ Xbb >= LP, MET, 50 < ZH_M < 200).
     python3 plot_spanet_roc.py --model noOverlap_MultiWP --years 2018 --selection none
 
 Outputs (in --outdir): roc_<model>_<year>.pdf/.png, score_<model>_<year>.pdf/.png (--yields: yields_<model>_<year>), and the AUCs on
-stdout. Signal = ttH + ttZ; ROC backgrounds: all, tt+B, tt+LF/C. CMS style and labels from mplhep.
+stdout. Signal = ttH + ttZ; ROC backgrounds: all, tt+B, tt+LF/C. CMS style and labels from mplhep
+(--com: centre-of-mass energy label, default 13 TeV).
 """
 import argparse
 import os
@@ -84,7 +85,7 @@ def roc(score_s, w_s, score_b, w_b):
     return eff_s, eff_b, auc
 
 
-def plot_year(df, year, model, outdir, bins, score_name="disc", cut=None, yields=False):
+def plot_year(df, year, model, outdir, bins, score_name="disc", cut=None, yields=False, com=13):
     tag = f"{model}_{year}" if score_name == "disc" else f"{score_name}_{model}_{year}"
     sig = df[df.process.isin(SIGNAL)]
     aucs = {}
@@ -107,7 +108,7 @@ def plot_year(df, year, model, outdir, bins, score_name="disc", cut=None, yields
     ax.set_xlim(0, 1)
     ax.set_ylim(1e-3, 1.05)
     ax.legend(loc="lower right", title=f"SPANet {model}")
-    _label(ax, year)
+    _label(ax, year, com=com)
     _save(fig, outdir, f"roc_{tag}")
 
     # ---- score shapes: unit area, or (yields) weighted event yields on a log scale
@@ -135,19 +136,19 @@ def plot_year(df, year, model, outdir, bins, score_name="disc", cut=None, yields
     if cut is not None:
         ax.axvline(cut, color="#b0b0a8", lw=2, ls="-.")
     ax.legend(loc="upper center", ncol=2, fontsize="small", title=f"SPANet {model}")
-    _label(ax, year, lumi=yields)
+    _label(ax, year, lumi=yields, com=com)
     _save(fig, outdir, f"{'yields' if yields else 'score'}_{tag}")
     return aucs
 
 
-def _label(ax, year, lumi=False):
+def _label(ax, year, lumi=False, com=13):
     """'CMS Simulation Preliminary' + era / sqrt(s); luminosity only for event yields."""
     era = "Run 2" if year == "Run2" else year
     if lumi:
         fb = sum(v for k, v in LUMI_FB.items() if year == "Run2" or k.startswith(year))
-        hep.cms.label("Preliminary", data=False, rlabel=f"{fb:.3g} fb$^{{-1}}$ (13 TeV)", ax=ax)
+        hep.cms.label("Preliminary", data=False, rlabel=f"{fb:.3g} fb$^{{-1}}$ ({com:g} TeV)", ax=ax)
     else:
-        hep.cms.label("Preliminary", data=False, rlabel=f"{era} (13 TeV)", ax=ax)
+        hep.cms.label("Preliminary", data=False, rlabel=f"{era} ({com:g} TeV)", ax=ax)
 
 
 def _save(fig, outdir, name):
@@ -170,6 +171,7 @@ def main():
     ap.add_argument("--yields", action="store_true",
                     help="score plot in weighted event yields (datacard weight) on a log scale instead of unit area")
     ap.add_argument("--bins", type=int, default=20)
+    ap.add_argument("--com", type=float, default=13, help="centre-of-mass energy label [TeV]")
     ap.add_argument("--outdir", default="plots/spanet")
     ap.add_argument("--no-combined", action="store_true", help="skip the plots of all years together")
     args = ap.parse_args()
@@ -187,7 +189,8 @@ def main():
     table = {}
     for year, df in data.items():
         print(f"{year}: " + ", ".join(f"{p} {n}" for p, n in df.process.value_counts().items()))
-        table[year] = plot_year(df, year, args.model, args.outdir, args.bins, args.score, args.cut, args.yields)
+        table[year] = plot_year(df, year, args.model, args.outdir, args.bins, args.score, args.cut, args.yields,
+                                args.com)
     names = {"all": "all bkg", "tt_B": "tt+B", "TTBar": "tt+LF/C"}
     print("\nAUC, signal = ttH + ttZ")
     print(f"{'':>8}" + "".join(f"{names[b]:>10}" for b in ROC_BACKGROUNDS))

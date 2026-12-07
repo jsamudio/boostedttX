@@ -50,6 +50,7 @@ AN_SETTINGS = {
         "lumi_label": "109.8",
         "coffea_dir": "outputs/nominal",
         "datamc_xbb": ["none", "LP"],             # no cut and the loose WP (analysis_years.XBB_WP_DICT, = training cut)
+        "scores_xbb": "LP",
         "datamc_channel": "all",
         "trigeff_dir": "outputs/nominal/trigeff_{lepton}",
     },
@@ -151,7 +152,8 @@ def _zh_mass_outputs(c):
 
 
 def _zh_mass_commands(c):
-    cmd = [c.python, "plot_zh_mass.py", "--model", c.model, "--years", *c.years, "--edges", c.edges, "-o", c.work]
+    cmd = [c.python, "plot_zh_mass.py", "--model", c.model, "--years", *c.years, "--edges", c.edges,
+           "--com", f"{c.com:g}", "-o", c.work]
     if c.ttlf_cut is not None:
         cmd += ["--ttlf-cut", f"{c.ttlf_cut:g}"]
     return [cmd]
@@ -191,35 +193,45 @@ def _templates_commands(c):
     return commands
 
 
+def _performance_outputs(c):
+    """plot_spanet_roc.py names: <name>_<model>_<year>, all years together <name>_<model>_<run>."""
+    tag = c.years[0] if len(c.years) == 1 else c.run
+    return {f"spanet/roc_{c.file_label}.pdf": f"roc_{c.model}_{tag}.pdf",
+            f"spanet/score_{c.file_label}.pdf": f"score_{c.model}_{tag}.pdf"}
+
+
+def _not_in_an(run):
+    return " (Run 3: not in the AN yet)" if run == "Run3" else ""
+
+
 FIGURES = [
-    Figure(
-        key="zh_mass", label="fig:zh_mass", run="Run2", stage="analysis",
+    *[Figure(
+        key="zh_mass", label="fig:zh_mass" + _not_in_an(run), run=run, stage="analysis",
         outputs=_zh_mass_outputs,
         commands=_zh_mass_commands,
         inputs=lambda c: [c.edges, *c.pickles()],
-        note="Z/H mass in the two highest SPANet bins of the signal-enriched region, per pT channel"),
+        note="Z/H mass in the two highest SPANet bins of the signal-enriched region, per pT channel") for run in ("Run2", "Run3")],
     *[Figure(
-        key="nn_edges", label="fig:spanet_bin_edges" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
+        key="nn_edges", label="fig:spanet_bin_edges" + _not_in_an(run),
         run=run, stage="analysis",
         outputs=lambda c: {f"spanet/nn_edges_{c.file_label}.pdf": "nn_edges.pdf"},
         commands=_edges_commands,
         inputs=lambda c: [c.edges],
         note="SPANet bin edges of the signal-enriched region (common binning: drawn once)") for run in ("Run2", "Run3")],
     *[Figure(
-        key="templates", label="fig:templates" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
+        key="templates", label="fig:templates" + _not_in_an(run),
         run=run, stage="analysis",
         outputs=lambda c: {f"templates/templates_{c.file_label}.pdf": "templates.pdf"},
         commands=_templates_commands,
         inputs=lambda c: [c.edges, *(card for cards in _template_cards(c).values() for card in cards)],
         note="pre-fit templates of both regions (several years: summed with sum_datacards.py)") for run in ("Run2", "Run3")],
-    Figure(
-        key="spanet_performance", label="fig:spanet_performance", run="Run2", stage="analysis",
-        outputs=lambda c: {f"spanet/roc_{c.file_label}.pdf": f"roc_{c.model}_Run2.pdf",
-                           f"spanet/score_{c.file_label}.pdf": f"score_{c.model}_Run2.pdf"},
+    *[Figure(
+        key="spanet_performance", label="fig:spanet_performance" + _not_in_an(run), run=run, stage="analysis",
+        outputs=_performance_outputs,
         commands=lambda c: [[c.python, "plot_spanet_roc.py", "--model", c.model, "--years", *c.years,
-                             "--outdir", c.work]],
+                             "--com", f"{c.com:g}", "--outdir", c.work]],
         inputs=lambda c: c.pickles(),
-        note="ROC curves and score shapes, all years together, datacard selection"),
+        note="ROC curves and score shapes, all years together, datacard selection") for run in ("Run2", "Run3")],
 ]
 
 
@@ -238,7 +250,7 @@ def _trigger_figure(run, lepton, Lep):
 
     return Figure(
         key=f"trigger_{lepton}", run=run, stage="notebook", outputs=outputs,
-        label=f"fig:trigger:{lepton}eff{{mc,data}}, fig:trigger:{lepton}sf" + (" (Run 3: not in the AN yet)" if run == "Run3" else ""),
+        label=f"fig:trigger:{lepton}eff{{mc,data}}, fig:trigger:{lepton}sf" + _not_in_an(run),
         commands=lambda c: [c.notebook("TrigEff.ipynb", f"YEAR={y}", f"COFFEA_DIR={directory(c, y)}",
                                        f"PLOT_DIR={c.work}", "WRITE_SF=0", tags=[lepton]) for y in c.trigger_eras],
         inputs=lambda c: [trigeff_inputs(directory(c, y)) for y in c.trigger_eras],
@@ -247,7 +259,7 @@ def _trigger_figure(run, lepton, Lep):
 
 def _datamc_figure(run, year):
     def runs(c):
-        """(Xbb selection, plots) per notebook run; the SPANet scores (Run 2) from scores_xbb."""
+        """(Xbb selection, plots) per notebook run; the SPANet scores (MC only) from scores_xbb."""
         scores = c.settings.get("scores_xbb")
         return [(x, ["datamc"] + (["scores"] if scores and x == scores else [])) for x in c.settings["datamc_xbb"]]
 
@@ -267,9 +279,9 @@ def _datamc_figure(run, year):
         cmds = []
         for x, plots in runs(c):
             settings = [f"TARGET_ERA={year}", f"XBB_WP={x}", f"PLOTS={','.join(plots)}", f"PLOT_DIR={c.work}",
-                        f"COFFEA_DIR={c.settings['coffea_dir']}"]
+                        f"COFFEA_DIR={c.settings['coffea_dir']}", f"SPANET_MODEL={c.model}"]
             if run == "Run2":
-                settings += ["SHOW_DATA=1", f"SPANET_MODEL={c.model}"]
+                settings += ["SHOW_DATA=1"]
             if c.settings.get("datamc_channel"):
                 settings += [f"CHANNEL={c.settings['datamc_channel']}"]
             cmds.append(c.notebook("DataVsMC.ipynb", *settings))
@@ -279,11 +291,10 @@ def _datamc_figure(run, year):
         extra = ["btag_norm.json"] if run == "Run2" else [f"process_norms/process_norms_{year}.json"]
         return [coffea_inputs(c.settings["coffea_dir"])] + extra
 
-    labels = f"fig:datamc:{year}:*" + (", fig:spanet_scores_years" if run == "Run2" else "")
+    labels = f"fig:datamc:{year}:*, fig:spanet_scores_years" + _not_in_an(run)
     return Figure(key=f"datamc_{year}", label=labels, run=run, stage="notebook", outputs=outputs,
                   commands=commands, inputs=inputs,
-                  note=f"Data/MC appendix {year}" + (" and SPANet scores (MC only)" if run == "Run2" else "")
-                       + " (DataVsMC.ipynb)")
+                  note=f"Data/MC appendix {year} and SPANet scores (MC only) (DataVsMC.ipynb)")
 
 
 FIGURES += [
