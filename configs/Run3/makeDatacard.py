@@ -145,6 +145,11 @@ JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
 #   'nominal' -> Down = nominal (the convention of the JMAR study, "same template down")
 ONE_SIDED_JET_TAGS = ('JMR',)
 ONE_SIDED_JET_DOWN = 'mirror'
+# Jet variations produced larger than the uncertainty: Up = nominal + f * (varied - nominal) per bin, before
+# the Down template is built. JMR: the pickles hold the JMAR study's 10% smearing template; f = 0.3 is the
+# study's "0.3 (of 10%)", quoted by JMAR as the 3% JMR. f = 0.09 = 0.03^2 / 0.10^2 gives the variance of a
+# 3% smearing, but not exactly its bin shifts (toy peaks: 10-25% smaller). Card level, no reprocessing.
+JET_TEMPLATE_FRACTION = {'JMR': 0.3}
 
 
 def jet_variation_sides(tag):
@@ -334,11 +339,15 @@ class ShapeSystematic(Systematic):
 
     def makeShapeVarHist(self):
         """Up/down templates from separately processed (varied) samples, e.g. JES/JER/JMS/JMR.
+        Scaled tags (JET_TEMPLATE_FRACTION, JMR): varied = nominal + f * (varied - nominal).
         One-sided tags (ONE_SIDED_JET_TAGS): Up only; Down mirrored (2 * nominal - Up, clipped at 0, MC stat.
         of the nominal) or, with ONE_SIDED_JET_DOWN = 'nominal', left to handleQC (Down = nominal)."""
         if ONE_SIDED_JET_DOWN not in ('mirror', 'nominal'):
             raise ValueError(f"ONE_SIDED_JET_DOWN = {ONE_SIDED_JET_DOWN!r}: use 'mirror' or 'nominal'")
         mirror = self.tag in ONE_SIDED_JET_TAGS and ONE_SIDED_JET_DOWN == 'mirror'
+        frac = JET_TEMPLATE_FRACTION.get(self.tag)
+        if frac is not None and not frac > 0:
+            raise ValueError(f"JET_TEMPLATE_FRACTION[{self.tag!r}] = {frac!r}: must be > 0")
         for process in self.ids:
             for y in self.years:
                 for ud in jet_variation_sides(self.tag):
@@ -347,6 +356,12 @@ class ShapeSystematic(Systematic):
                         continue          # no events of this process: handleQC uses the nominal template
                     df = self.data_dict[key]
                     sumw, sumw2 = self.get_sumw_sumw2(df, getZhbbWeight(df, y), y)
+                    if frac is not None:
+                        # no nominal template (no nominal events of this process): its bins are 0
+                        nom = self.histos.get(f'{process}_{y}') or {'sumw': np.zeros_like(sumw),
+                                                                   'sumw2': np.zeros_like(sumw2)}
+                        sumw = nom['sumw'] + frac * (sumw - nom['sumw'])
+                        sumw2 = (1 - frac) * nom['sumw2'] + frac * sumw2
                     self.histos[f'{process}_{y}_{self.name}{ud}'] = {'sumw': sumw, 'sumw2': sumw2}
                 up, nom = self.histos.get(f'{process}_{y}_{self.name}Up'), self.histos.get(f'{process}_{y}')
                 if mirror and up is not None and nom is not None:

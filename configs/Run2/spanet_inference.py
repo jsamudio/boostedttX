@@ -124,7 +124,8 @@ class ZHbbSpanetProcessor(BaseProcessorABC):
     def apply_object_preselection(self, variation):
         if self._isMC:
             # JMAR (DNN-regressed masses): no nominal correction; JMSUp/Down (mass x 1.02 / 0.98) and
-            # JMRUp (3% Gaussian smearing of every jet, seeded per chunk), common/fatjet_mass_variations.py.
+            # JMRUp (10% Gaussian smearing of every jet, seeded per chunk; scaled to the 3% JMR in the cards),
+            # common/fatjet_mass_variations.py.
             # Applied to the raw FatJet collection, before the mass window.
             jms_sf, jmr_smear = jms_jmr_sfs(variation)
             corrected_mass = apply_jms_jmr(self.events.FatJet, jms_sf, jmr_smear, rng=chunk_rng(self.events))
