@@ -138,10 +138,13 @@ VJETS_PDF_UNC   = 1.007
 USE_JET_VARIATIONS = False
 # Processes the jet variations are applied to (as before); the others keep the nominal template
 JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
-# One-sided jet variations: Up only, the nominal template as Down (handleQC). JMR: Gaussian smearing,
-# which cannot narrow the resolution (JMAR, ../common/fatjet_mass_variations.py); a JMRDown pickle of an
-# older production (hybrid smearing) is ignored.
+# One-sided jet variations: only the Up pickles are read. JMR: Gaussian smearing, which cannot narrow the
+# resolution (JMAR, ../common/fatjet_mass_variations.py); a JMRDown pickle of an older production (hybrid
+# smearing) is ignored. Down template (card level only, no reprocessing to switch):
+#   'mirror'  -> Down = 2 * nominal - Up per bin (clipped at 0), as top pT
+#   'nominal' -> Down = nominal (the convention of the JMAR study, "same template down")
 ONE_SIDED_JET_TAGS = ('JMR',)
+ONE_SIDED_JET_DOWN = 'mirror'
 
 
 def jet_variation_sides(tag):
@@ -330,8 +333,12 @@ class ShapeSystematic(Systematic):
         cls.get_sumw_sumw2 = sumw_sumw2
 
     def makeShapeVarHist(self):
-        """Up/down templates from separately processed (varied) samples, e.g. JES/JER/JMS/JMR
-        (one-sided JMR: Up only, handleQC sets Down = nominal)."""
+        """Up/down templates from separately processed (varied) samples, e.g. JES/JER/JMS/JMR.
+        One-sided tags (ONE_SIDED_JET_TAGS): Up only; Down mirrored (2 * nominal - Up, clipped at 0, MC stat.
+        of the nominal) or, with ONE_SIDED_JET_DOWN = 'nominal', left to handleQC (Down = nominal)."""
+        if ONE_SIDED_JET_DOWN not in ('mirror', 'nominal'):
+            raise ValueError(f"ONE_SIDED_JET_DOWN = {ONE_SIDED_JET_DOWN!r}: use 'mirror' or 'nominal'")
+        mirror = self.tag in ONE_SIDED_JET_TAGS and ONE_SIDED_JET_DOWN == 'mirror'
         for process in self.ids:
             for y in self.years:
                 for ud in jet_variation_sides(self.tag):
@@ -341,6 +348,10 @@ class ShapeSystematic(Systematic):
                     df = self.data_dict[key]
                     sumw, sumw2 = self.get_sumw_sumw2(df, getZhbbWeight(df, y), y)
                     self.histos[f'{process}_{y}_{self.name}{ud}'] = {'sumw': sumw, 'sumw2': sumw2}
+                up, nom = self.histos.get(f'{process}_{y}_{self.name}Up'), self.histos.get(f'{process}_{y}')
+                if mirror and up is not None and nom is not None:
+                    self.histos[f'{process}_{y}_{self.name}Down'] = {
+                        'sumw': np.clip(2 * nom['sumw'] - up['sumw'], 0, None), 'sumw2': np.copy(nom['sumw2'])}
 
     def handleErdOn(self):
         for process in self.ids:

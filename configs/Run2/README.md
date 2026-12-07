@@ -196,4 +196,5 @@ calibrator sequence.
   dataset, so no data event is counted twice.
 * Correction files, efficiency maps and ONNX sessions are cached per dask worker.
 * The JMR smearing is seeded per chunk, so it is reproducible. JMR is one-sided (smearing cannot
-  narrow the resolution): the cards use the nominal as Down (`makeDatacard.ONE_SIDED_JET_TAGS`).
+  narrow the resolution): the cards read JMRUp only and build Down at card level, mirrored
+  (2 x nominal - Up) or the nominal (`makeDatacard.ONE_SIDED_JET_DOWN`; switching needs no reprocessing).

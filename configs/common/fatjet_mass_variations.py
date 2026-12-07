@@ -12,7 +12,8 @@ jms -0.3 "of 5%" = -1.5%). No Run 3 study exists, so the same values are used fo
   JMSUp / JMSDown   mass x 1.02 / 0.98, every jet
   JMRUp             mass x N(1, 0.03) per jet, every jet: the Gaussian smearing of the study, 3% wide
   (no JMRDown)      smearing cannot narrow the resolution ("negative smearing doesn't make sense");
-                    the cards take the nominal as the Down template, as the study did
+                    the cards build Down from the nominal and JMRUp (makeDatacard.ONE_SIDED_JET_DOWN:
+                    mirrored, 2 x nominal - Up, or the nominal as in the study)
 
 pocket-coffea runs one pass of the processor per shape variation that a calibrator declares. The
 jet mass is not varied by a pocket-coffea calibrator: the processors apply JMS/JMR to the regressed

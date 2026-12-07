@@ -10,7 +10,7 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `merge_group.py` | one per-dataset merge (`merge-outputs -jc` on the dataset's jobs), run by the merge array inside the image |
 | `run_options_pbs.yaml` | template run options (queue, cores, memory, image, binds, splitting) |
 | `met_calibration.py` | type-1 PF MET for Run 2 UL, consistent in data and MC (replaces pocket-coffea's `METCalibrator`) |
-| `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 3% Gaussian smearing of every jet, no JMRDown: the cards use the nominal), the `JMSJMR` calibrator that declares them, per-chunk RNG |
+| `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 3% Gaussian smearing of every jet, no JMRDown: the cards mirror Up or use the nominal, `makeDatacard.ONE_SIDED_JET_DOWN`), the `JMSJMR` calibrator that declares them, per-chunk RNG |
 
 ## Running an analysis on PBS
 
