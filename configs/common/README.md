@@ -11,6 +11,25 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `run_options_pbs.yaml` | template run options (queue, cores, memory, image, binds, splitting) |
 | `met_calibration.py` | type-1 PF MET for Run 2 UL, consistent in data and MC (replaces pocket-coffea's `METCalibrator`) |
 | `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 10% Gaussian smearing of every jet = the JMAR study's template, scaled in the cards by `makeDatacard.JET_TEMPLATE_FRACTION` (0.3 of 10%); no JMRDown: the cards mirror Up or use the nominal, `makeDatacard.ONE_SIDED_JET_DOWN`), the `JMSJMR` calibrator that declares them, per-chunk RNG |
+| `an_figures.py` | registry of the analysis-note figures: per AN file the producer commands, inputs and stage (`AN_SETTINGS`: model, years, two-step cut, card flags per run) |
+| `make_an_plots.py` | makes the AN figures from the registry into one tree with the AN's `figures/` layout, plus `MANIFEST.md` (command, inputs, model, git commit per file); see "Analysis-note figures" below |
+| `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure |
+| `sum_datacards.py` | sums per-year cards into one card + shape file (integrated Run 2 fit) |
+
+## Analysis-note figures (`make_an_plots.py`)
+
+One command makes every AN figure that a script can make, into `an_figures/` at the repository root
+(the AN's `figures/` layout; untracked), from the analysis directory's pickles, edges and cards:
+```bash
+cd configs/Run2
+python3 ../common/make_an_plots.py --list          # per figure: ok / stale / missing / inputs?
+python3 ../common/make_an_plots.py                 # all but the combine stage (in the analysis environment)
+python3 ../common/make_an_plots.py --only templates --dry-run
+rsync -av --exclude .work ../../an_figures/ <AN checkout>/figures/
+```
+What the AN shows is set in `an_figures.AN_SETTINGS` (model, years, two-step cut, datacard flags); the
+AN file names do not contain the model (it is in `an_figures/MANIFEST.md`). New figure: one `Figure`
+entry in `an_figures.FIGURES`. Stages: `analysis` (scripts), `notebook` and `combine` (to come).
 
 ## Running an analysis on PBS
 

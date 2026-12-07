@@ -30,6 +30,8 @@
 4. **Pickles**: `python outputToPkl.py -i outputs/nominal/*/merged/*.coffea --btag-norm btag_norm.json`
    (jet-variation outputs: add `--variations all --skip-nominal`)
 5. **Datacards**: `python makeDatacard.py [--eft-ttbb]`
+6. **AN figures**: `python3 ../common/make_an_plots.py` (zh mass, SPANet edges, templates, ROC/score into
+   `../../an_figures/` with the AN's file names; settings in `../common/an_figures.py`, see `../common/README.md`)
 
 `run_pipeline.py` chains steps 2-5 with the output layout above:
 ```bash

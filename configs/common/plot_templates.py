@@ -12,6 +12,13 @@ makeDatacard.py (Run 2, and Run 3 once it has datacards in the same format).
 The luminosity label is taken per card from analysis_years.py of the directory the script is run
 from (the year in the card name); --lumi overrides it.
 
+--merge draws all the cards in ONE figure, side by side in the given order (e.g. the signal-enriched
+and the tt+LF/C-enriched region cards of the two-step categorization), each under its --region-labels
+entry; --edges then takes one file per card, "-" for a card with one SPANet bin per channel (the CR):
+
+    python3 ../common/plot_templates.py SR_Run2.txt CR_Run2.txt --merge --edges nn_edges_SR.json - \
+        --region-labels "Signal-enriched" "tt+LF/C-enriched" --lumi 138 --stat-only --out templates_Run2.pdf
+
 The uncertainty band per bin is the quadratic sum of
   * the MC statistical uncertainty (sum of the template variances),
   * every lnN and shape nuisance of the card, each fully correlated across processes:
@@ -47,6 +54,9 @@ GROUPS = [
 CHANNEL_LABELS = {"Zhpt1": r"$200 < p_{T}^{Z/H\ cand.} < 300$",
                   "Zhpt2": r"$300 < p_{T}^{Z/H\ cand.} < 450$",
                   "Zhpt3": r"$p_{T}^{Z/H\ cand.} > 450$"}
+# narrow channels (fewer than NARROW_BINS bins, e.g. the one-SPANet-bin CR of a merged figure)
+CHANNEL_SHORT = {"Zhpt1": "200–\n300", "Zhpt2": "300–\n450", "Zhpt3": ">450"}
+NARROW_BINS = 10
 
 
 # ---------------------------------------------------------------- datacard
@@ -123,7 +133,9 @@ def load(card):
 
 
 def nn_bins(edges_file, year, channel, n_bins):
-    """Number of SPANet bins of a channel (from the edges JSON; 6 if not given)."""
+    """Number of SPANet bins of a channel (from the edges JSON; "-": one bin; 6 if not given)."""
+    if edges_file == "-":
+        return 1
     if edges_file:
         edges = json.load(open(edges_file))
         e = edges.get(year) or next(iter(edges.values()))
@@ -132,31 +144,36 @@ def nn_bins(edges_file, year, channel, n_bins):
 
 
 # ---------------------------------------------------------------- plot
-def plot(templates, out, edges_file, year, lumi, stat_only, com):
+def plot(segments, out, lumi, stat_only, com):
+    """segments: [(region label or None, templates of a card (load), edges file, year)], drawn side by
+    side in this order (one segment = one card)."""
     plt.style.use(hep.style.CMS)
     fig, (ax, rax) = plt.subplots(2, 1, figsize=(21, 9), gridspec_kw={"height_ratios": [4, 1]}, sharex=True)
-    channels = list(templates)
-    present = [g for g, *_ in GROUPS if any(g in templates[ch]["groups"] for ch in channels)]
-    others = any("other" in templates[ch]["groups"] for ch in channels)
+    all_channels = [t[ch] for _, t, _, _ in segments for ch in t]
+    present = [g for g, *_ in GROUPS if any(g in c["groups"] for c in all_channels)]
+    others = any("other" in c["groups"] for c in all_channels)
 
     stacks = {g: [] for g in present + (["other"] if others else [])}
     total, unc = [], []
-    boundaries, nn_lines, labels = [0], [], []
-    for ch in channels:
-        t = templates[ch]
-        n = len(t["stat2"])
-        for g in stacks:
-            stacks[g].append(t["groups"].get(g, np.zeros(n)))
-        tot = sum(t["groups"].values())
-        var = t["stat2"] + (0 if stat_only else sum(s ** 2 for s in t["shifts"]))
-        total.append(tot)
-        unc.append(np.sqrt(var))
-        n_nn = nn_bins(edges_file, year, ch, n)
-        n_mass = n // n_nn
-        start = boundaries[-1]
-        nn_lines += [start + k * n_mass for k in range(1, n_nn)]
-        labels.append((start, start + n, ch, n_nn, n_mass))
-        boundaries.append(start + n)
+    boundaries, nn_lines, labels, regions = [0], [], [], []
+    for region, templates, edges_file, year in segments:
+        region_start = boundaries[-1]
+        for ch in templates:
+            t = templates[ch]
+            n = len(t["stat2"])
+            for g in stacks:
+                stacks[g].append(t["groups"].get(g, np.zeros(n)))
+            tot = sum(t["groups"].values())
+            var = t["stat2"] + (0 if stat_only else sum(s ** 2 for s in t["shifts"]))
+            total.append(tot)
+            unc.append(np.sqrt(var))
+            n_nn = nn_bins(edges_file, year, ch, n)
+            n_mass = n // n_nn
+            start = boundaries[-1]
+            nn_lines += [start + k * n_mass for k in range(1, n_nn)]
+            labels.append((start, start + n, ch, n_nn, n_mass))
+            boundaries.append(start + n)
+        regions.append((region_start, boundaries[-1], region))
     total, unc = np.concatenate(total), np.concatenate(unc)
     x = np.arange(len(total) + 1)
 
@@ -184,18 +201,33 @@ def plot(templates, out, edges_file, year, lumi, stat_only, com):
     ax.set_ylabel("Events / bin")
     line_top = 3 * ymax                       # separators end here; the header above stays clean
     ax.vlines(boundaries[1:-1], ylow, ytop, color="black", lw=1.5)
+    ax.vlines([stop for _, stop, _ in regions[:-1]], ylow, ytop, color="black", lw=3)
     ax.vlines(nn_lines, ylow, line_top, color="black", lw=0.8, ls="--")
     for b in boundaries[1:-1]:
         rax.axvline(b, color="black", lw=1.5)
+    for _, stop, _ in regions[:-1]:
+        rax.axvline(stop, color="black", lw=3)
+    for start, stop, region in regions:
+        if region:                            # smaller header over a narrow region (labels may contain \n)
+            size = "small" if (stop - start) > 0.3 * len(total) else "x-small"
+            ax.text(0.5 * (start + stop), 3e3 * ymax, region, ha="center", va="center", fontsize=size,
+                    weight="bold", linespacing=1.1, bbox=dict(facecolor="white", edgecolor="none", pad=1))
     for b in nn_lines:
         rax.axvline(b, color="black", lw=0.8, ls="--")
     for start, stop, ch, n_nn, n_mass in labels:
-        ax.text(0.5 * (start + stop), 6e2 * ymax, CHANNEL_LABELS.get(ch, ch), ha="center", fontsize="x-small")
-        for k in range(n_nn):                 # SPANet bin numbers, in every channel, above the lines
+        if stop - start < NARROW_BINS:        # compact pT range (GeV) where the full label does not fit
+            ax.text(0.5 * (start + stop), 4e2 * ymax, CHANNEL_SHORT.get(ch, ch), ha="center", va="top",
+                    fontsize="xx-small", linespacing=1.0)   # hangs below the region header
+        else:
+            ax.text(0.5 * (start + stop), 6e2 * ymax, CHANNEL_LABELS.get(ch, ch), ha="center", fontsize="x-small")
+        for k in range(n_nn if n_nn > 1 else 0):   # SPANet bin numbers, in every channel, above the lines
             ax.text(start + (k + 0.5) * n_mass, 6 * ymax, str(k + 1), ha="center", fontsize="xx-small")
     ax.text(0.3, 4e1 * ymax, "SPANet bin", fontsize="xx-small")
     ax.set_xlim(0, len(total))
     ax.legend(ncol=1, fontsize="x-small", loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False)
+    com = int(com) if float(com).is_integer() else com          # "13 TeV", not "13.0 TeV"
+    if lumi is not None and float(lumi).is_integer():
+        lumi = int(lumi)                                         # "138 fb-1", not "138.0"
     hep.cms.label("Preliminary", data=False, lumi=lumi, com=com, ax=ax)
 
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -220,19 +252,39 @@ def default_lumi(year):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("cards", nargs="+", help="datacard .txt file(s), one figure each")
-    ap.add_argument("--edges", default=None, help="nn_edges_disc_<model>.json (number of SPANet bins)")
+    ap.add_argument("--edges", nargs="+", default=None,
+                    help="nn_edges_disc_<model>.json (number of SPANet bins): one for all cards, or one per card; "
+                         "'-' = one SPANet bin per channel")
     ap.add_argument("--year", default=None, help="year key in the edges file (default: from the card name)")
     ap.add_argument("--lumi", type=float, default=None,
                     help="luminosity label [fb^-1] (default: the card's year from analysis_years.py)")
     ap.add_argument("--com", type=float, default=13, help="centre-of-mass energy label [TeV]")
     ap.add_argument("--stat-only", action="store_true", help="band = MC statistical uncertainty only")
     ap.add_argument("-o", "--outdir", default="plots/templates")
+    ap.add_argument("--merge", action="store_true", help="all cards in one figure, side by side")
+    ap.add_argument("--region-labels", nargs="+", default=None, help="with --merge: one header per card")
+    ap.add_argument("--out", default=None, help="with --merge: output .pdf (default: <outdir>/<first card>_merged.pdf)")
     args = ap.parse_args()
-    for card in args.cards:
-        year = args.year or (re.findall(r"(20\d\d)", os.path.basename(card)) or [None])[-1]
+    edges = args.edges or [None]
+    if len(edges) not in (1, len(args.cards)):
+        ap.error("--edges: give one file for all cards or one per card")
+    edges = edges * len(args.cards) if len(edges) == 1 else edges
+    years = [args.year or (re.findall(r"(20\d\d)", os.path.basename(c)) or [None])[-1] for c in args.cards]
+    if args.merge:
+        labels = args.region_labels or [None] * len(args.cards)
+        if len(labels) != len(args.cards):
+            ap.error("--region-labels: one per card")
+        out = args.out or os.path.join(args.outdir, os.path.splitext(os.path.basename(args.cards[0]))[0] + "_merged.pdf")
+        lumi = args.lumi if args.lumi is not None else default_lumi(years[0])
+        plot([(l, load(c), e, y) for l, c, e, y in zip(labels, args.cards, edges, years)],
+             out, lumi, args.stat_only, args.com)
+        return
+    if args.region_labels or args.out:
+        ap.error("--region-labels and --out need --merge")
+    for card, edges_file, year in zip(args.cards, edges, years):
         out = os.path.join(args.outdir, os.path.splitext(os.path.basename(card))[0] + ".pdf")
         lumi = args.lumi if args.lumi is not None else default_lumi(year)
-        plot(load(card), out, args.edges, year, lumi, args.stat_only, args.com)
+        plot([(None, load(card), edges_file, year)], out, lumi, args.stat_only, args.com)
 
 
 if __name__ == "__main__":

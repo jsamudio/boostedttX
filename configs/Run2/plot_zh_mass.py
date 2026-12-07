@@ -11,8 +11,14 @@ binning (nn_edges_disc_<model>.json, written by makeDatacard.py), in three selec
 
     python3 plot_zh_mass.py                                  # first active model, YEARS
     python3 plot_zh_mass.py --model refactor_noOverlap_MultiWP --years 2016 2017 2018 -o plots/zh_mass
+    python3 plot_zh_mass.py --model refactor_noOverlap_MultiWP --ttlf-cut 0.2  # signal-enriched region
 
-Writes <outdir>/zh_mass_<model>_<selection>_Zhpt<i>.pdf (and .png).
+--ttlf-cut C: only the signal-enriched region of the two-step categorization (normalized tt+LF/C score
+D_LF < C, datacard_shapes.ttlf_frac, as makeDatacard.py --ttlf-cut), with its SPANet bin edges
+(default nn_edges_disc_<model>_ttlf<C>.json).
+
+Writes <outdir>/zh_mass_<model>_<selection>_Zhpt<i>.pdf (and .png); with --ttlf-cut
+<outdir>/zh_mass_<model>_ttlf<C>SR_<selection>_Zhpt<i>.pdf.
 """
 import argparse
 import json
@@ -26,7 +32,7 @@ import numpy as np
 import pandas as pd
 
 from analysis_years import YEARS, PICKLE_DIR, LUMI_FB, ERA_TO_YEAR
-from datacard_shapes import getZhbbWeight
+from datacard_shapes import getZhbbWeight, ttlf_frac
 from spanet_models import ACTIVE_MODELS
 
 # reco ZH-candidate pT channels of the datacards (makeDatacard.pt_bins = [0, 200, 300, 450])
@@ -52,8 +58,9 @@ SELECTION_LABEL = {"top": "highest SPANet bin", "second": "second-highest SPANet
                    "top2": "two highest SPANet bins"}
 
 
-def load(years, model):
-    """One DataFrame of all processes and years: process, year, channel, score, mass, weight."""
+def load(years, model, ttlf_cut=None):
+    """One DataFrame of all processes and years: process, year, channel, score, mass, weight.
+    ttlf_cut: keep only the signal-enriched region, D_LF < ttlf_cut."""
     from makeDatacard import cuts
     score = f"disc_{model}"
     processes = [p for _, procs, _, _ in BACKGROUNDS for p in procs] + [s for s, _, _, _ in SIGNALS]
@@ -67,7 +74,13 @@ def load(years, model):
             df = pd.read_pickle(path)
             if score not in df:
                 raise SystemExit(f"{path} has no column {score}: rerun outputToPkl.py with the model active")
-            df = df[cuts(df, year) & (df[score] >= 0)]
+            selected = cuts(df, year) & (df[score] >= 0)
+            if ttlf_cut is not None:
+                needed = [f"{c}_score_{model}" for c in ("sig", "ttbb", "ttlf")]
+                if any(c not in df for c in needed):
+                    raise SystemExit(f"{path} lacks {needed} (needed for --ttlf-cut)")
+                selected &= ttlf_frac(df, model) < ttlf_cut
+            df = df[selected]
             frames.append(pd.DataFrame({
                 "process": proc, "year": year, "score": df[score].to_numpy(),
                 "pt": df["ZH_pt"].to_numpy(), "mass": df["ZH_M"].to_numpy(),
@@ -160,11 +173,16 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", default=ACTIVE_MODELS[0] if ACTIVE_MODELS else None)
     ap.add_argument("--years", nargs="+", default=list(YEARS))
-    ap.add_argument("--edges", default=None, help="NN edges JSON (default: nn_edges_disc_<model>.json)")
+    ap.add_argument("--edges", default=None,
+                    help="NN edges JSON (default: nn_edges_disc_<model>.json, with --ttlf-cut nn_edges_disc_<model>_ttlf<C>.json)")
+    ap.add_argument("--ttlf-cut", type=float, default=None,
+                    help="signal-enriched region only: D_LF < cut (two-step categorization)")
     ap.add_argument("-o", "--outdir", default="plots/zh_mass")
     args = ap.parse_args()
 
-    edges_path = args.edges or f"nn_edges_disc_{args.model}.json"
+    ttlf_tag = f"ttlf{args.ttlf_cut:g}".replace(".", "p") if args.ttlf_cut is not None else None
+    edges_path = args.edges or (f"nn_edges_disc_{args.model}_{ttlf_tag}.json" if ttlf_tag
+                                else f"nn_edges_disc_{args.model}.json")
     if not os.path.exists(edges_path):
         raise SystemExit(f"{edges_path} not found: run makeDatacard.py (it writes the SPANet bin edges)")
     edges = json.load(open(edges_path))
@@ -173,13 +191,16 @@ def main():
         raise SystemExit(f"No bin edges for {missing} in {edges_path}")
 
     lumi = sum(l for era, l in LUMI_FB.items() if ERA_TO_YEAR[era] in args.years)
-    data = load(args.years, args.model)
+    data = load(args.years, args.model, args.ttlf_cut)
+    stem = f"zh_mass_{args.model}_{ttlf_tag}SR" if ttlf_tag else f"zh_mass_{args.model}"
     for selection in SELECTIONS:
         selected = data[in_bins(data, edges, selection)]
         for channel in PT_CHANNELS:
-             plot(selected[selected["channel"] == channel], channel, selection, lumi,
-                 os.path.join(args.outdir, f"zh_mass_{args.model}_{selection}_Zhpt{channel}.pdf"),
-                 score_label(edges, args.years, channel, selection))
+            text = score_label(edges, args.years, channel, selection)
+            if args.ttlf_cut is not None:
+                text = rf"$D_{{LF}} < {args.ttlf_cut:g}$" + "\n" + text
+            plot(selected[selected["channel"] == channel], channel, selection, lumi,
+                 os.path.join(args.outdir, f"{stem}_{selection}_Zhpt{channel}.pdf"), text)
 
 
 if __name__ == "__main__":
