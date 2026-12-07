@@ -8,10 +8,11 @@ input:
 collection: {Jet: JetGood, Lepton: LeptonGood, Met: PuppiMET, FatJet: FatJetSorted,
   Event: events}
 particles: [t1, t2, h]
-mapping_sample: {ttHTobb__genMatch: tthbb, TTZToQQ__genMatch: ttzbb, tt+B: ttbb, tt+C: ttlf,
-  tt+LF: ttlf}
+mapping_sample: {ttHTobb__genMatch: tthbb, TTZToQQ__genMatch: ttzbb, TTbb_SemiLeptonic__tt+B: ttbb,
+  TTToSemiLeptonic__tt+C: ttlf, TTToSemiLeptonic__tt+LF: ttlf}
 mapping_encoding:
-  signal: {ttHTobb__genMatch: 0, TTZToQQ__genMatch: 1, tt+B: 2, tt+C: 3, tt+LF: 3}
+  signal: {ttHTobb__genMatch: 0, TTZToQQ__genMatch: 1, TTbb_SemiLeptonic__tt+B: 2,
+    TTToSemiLeptonic__tt+C: 3, TTToSemiLeptonic__tt+LF: 3}
 classification:
   EVENT: [tthbb, ttzbb, ttbb, ttlf, signal]
 frac_train: 0.8
@@ -20,3 +21,4 @@ xbb:
   score: bbtag
   wps: {L: 0.25, M: 0.877, T: 0.975}
   min: 0.25
+folds: {n: 2, collection: events, field: event}

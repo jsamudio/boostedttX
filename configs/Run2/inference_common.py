@@ -54,6 +54,7 @@ from pocket_coffea.parameters.cuts import passthrough
 from spanet_inference import ZHbbSpanetProcessor
 import parton_matching
 import event_variables
+import spanet_folds
 import spanet_training_workflow
 from spanet_training_workflow import ZHbbSpanetTrainingProcessor
 from met_calibration import CALIBRATORS as MET_CALIBRATORS   # type-1 PF MET for Run 2 (configs/common/met_calibration.py)
@@ -64,8 +65,15 @@ from pocket_coffea.lib.correction_cache import load_correction_set
 CALIBRATORS = [JetsCalibratorSplit if c.name == "jet_calibration" else c for c in MET_CALIBRATORS] + [FatJetMassVariations]
 
 for _module in (spanet_inference, custom_cut_functions, analysis_years, samples, spanet_models,
-                spanet_training, spanet_training_workflow, parton_matching, event_variables, dctr):
+                spanet_training, spanet_training_workflow, parton_matching, event_variables, dctr, spanet_folds):
     cloudpickle.register_pickle_by_value(_module)
+
+
+def active_spanet_models():
+    """The ACTIVE_MODELS entries of spanet_models.py, checked (k-fold entries: ../common/spanet_folds.py)."""
+    models = spanet_models.active_models()
+    spanet_folds.check_models(models)
+    return models
 
 LOCALDIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -360,7 +368,7 @@ def build_config(group, eras=None, sample_list=None):
         "parton_jet_min_dR": 0.3,
         "parton_jet_min_dR_postfsr": 1.0,
         "sf_dir": LOCALDIR,
-        "spanet_models": spanet_models.active_models() if selection == "analysis" else {},
+        "spanet_models": active_spanet_models() if selection == "analysis" else {},
         "xbb_wp_cuts": {era: xbb_wp_cuts(era) for era in ERAS},
         "btag_calib": not is_data and selection == "analysis",
         "prefilter_btag_mask": selection == "analysis",

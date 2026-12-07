@@ -70,6 +70,35 @@ python3 -m spanet.train -of ../configs/spanet_inputs/options_files/options_run3.
 python3 ../configs/spanet_inputs/overtraining_check.py -l spanet_output/run2/version_0 -t <dir>/run2_test_<N>.h5
 python3 -m spanet.export spanet_output/run2/version_0 <model>.onnx   # no --input-log-transform: spanet_inference applies log(1+pT)
 ```
+
+Even/odd (k-fold) training, `spanet_training.N_FOLDS = 2`: with a single model, about 76% of the
+semileptonic template events were training events, and the tt+bb training events have a lower disc than
+unseen ones (overtraining check, background tail). With the folds, the model of fold k is trained on the
+events with `event % 2 != k` and applied only to the events with `event % 2 == k`
+(`../common/spanet_folds.py`, data too), so no template event is scored by a model that saw it, and the
+full MC stays in the templates. One conversion and one training per fold:
+
+```bash
+cd ../spanet_inputs
+for k in 0 1; do
+    python3 parquet_to_h5.py -c ../Run2/spanet/features_h5.yaml -i <dir>/run2_*.parquet -o <dir>/run2.h5 --fold $k
+done                 # run2_fold<k>_train_<N>.h5 (odd/even events), run2_fold<k>_test_<M>.h5 (fold k)
+cd ../../SPANet
+for k in 0 1; do
+    python3 -m spanet.train -of ../configs/spanet_inputs/options_files/options_run3.json \
+        -ef ../configs/Run2/spanet/event_info.yaml -tf <dir>/run2_fold${k}_train_<N>.h5 -l spanet_output -n run2_fold$k -g 1
+    python3 ../configs/spanet_inputs/overtraining_check.py -l spanet_output/run2_fold$k/version_0 \
+        -t <dir>/run2_fold${k}_test_<M>.h5 -o plots/overtraining/run2_fold$k
+    python3 -m spanet.export spanet_output/run2_fold$k/version_0 <model>_fold$k.onnx
+done
+```
+Registry entry (printed by `make_spanet_configs.py`): `"path": ".../<model>_fold{fold}.onnx", "n_folds": 2`.
+The test file of fold k holds exactly the events the model of fold k is applied to.
+
+`CLASSES` keys are full (sub)sample names. `parquet_to_h5.py` skips the files of (sub)samples without a
+key and prints them: the 5FS tt+B (`TTToSemiLeptonic__tt+B`) and the 4FS tt+C / tt+LF
+(`TTbb_SemiLeptonic__tt+C/LF`), so `-i <dir>/run2_*.parquet` is safe. `make_spanet_configs.py` lists the
+excluded (sub)samples and fails on a key that matches no or several (sub)samples.
 Then add the entry printed by `make_spanet_configs.py` to `spanet_models.py` and `ACTIVE_MODELS`.
 
 - Workflow `spanet_training_workflow.py`: the analysis objects, the selection variables (all AK4

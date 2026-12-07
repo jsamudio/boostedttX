@@ -7,9 +7,12 @@ input:
   Event: [sphericity, aplanarity, centrality, n_jets, n_bjets_L, n_bjets_M, n_bjets_H]
 collection: {Jet: JetGood, Lepton: LeptonGood, Met: MET, FatJet: FatJetSorted, Event: events}
 particles: [t1, t2, h]
-mapping_sample: {ttHTobb: tthbb, TTZToBB: ttzbb, tt+B: ttbb, tt+C: ttlf, tt+LF: ttlf}
+mapping_sample: {ttHTobb__genMatch: tthbb, TTZToBB__genMatch: ttzbb, TTbb_SemiLeptonic__tt+B: ttbb,
+  TTToSemiLeptonic__tt+C: ttlf, TTToSemiLeptonic__tt+LF: ttlf}
 mapping_encoding:
-  signal: {ttHTobb: 0, TTZToBB: 1, tt+B: 2, tt+C: 3, tt+LF: 3}
+  signal: {ttHTobb__genMatch: 0, TTZToBB__genMatch: 1, TTbb_SemiLeptonic__tt+B: 2,
+    TTToSemiLeptonic__tt+C: 3, TTToSemiLeptonic__tt+LF: 3}
 classification:
   EVENT: [tthbb, ttzbb, ttbb, ttlf, signal]
 frac_train: 0.8
+folds: {n: 2, collection: events, field: event}

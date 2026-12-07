@@ -6,7 +6,9 @@ regressed mass) are listed in ACTIVE_MODELS (empty list: the inference runs with
 ONNX files go to configs/Run3/spanet/models/ (MODEL_DIR) of the checkout that runs the jobs.
 
 Model options (inputs as in the Run 2 registry):
-  path            - ONNX file
+  path            - ONNX file; for a k-fold model with "{fold}", e.g. ".../run3_fold{fold}.onnx"
+  n_folds         - k-fold model (spanet_training.N_FOLDS, 2 = even/odd): the file of fold k is applied
+                    only to the events with event % n_folds == k (../common/spanet_folds.py)
   jet_features    - AK4 inputs, subset of pt, eta, sin_phi, cos_phi, btagB (UParT B)
   fatjet_features - AK8 inputs, subset of pt, eta, sin_phi, cos_phi, bbtag (GloParT XbbVsQCD),
                     xbb_wp_L, xbb_wp_M, xbb_wp_T (bbtag >= the model's xbb_wps)

@@ -40,16 +40,18 @@ SAMPLES = {
     "TTToSemiLeptonic":  {"subsamples": "ttbar"},
 }
 
-# Classification targets: <sample>__<subsample> (or sample) substring -> (class, index). The index is
-# the SPANet output position (0..N-1), which spanet_models.SPANET_CLASSES must follow (same as Run 2).
-# The converter writes one parquet per (sub)sample, named <output>_<sample>__<subsample>.parquet; each
-# key must match exactly one of those names.
+# Classification targets: full <sample>__<subsample> name -> (class, index). The index is the SPANet
+# output position (0..N-1), which spanet_models.SPANET_CLASSES must follow (same as Run 2). The converter
+# writes one parquet per (sub)sample (<output>_<sample>__<subsample>.parquet); a (sub)sample without a
+# key is not in the training (parquet_to_h5.py skips its file): here the 5FS tt+B
+# (TTToSemiLeptonic__tt+B) and the 4FS tt+C / tt+LF (TTbb_SemiLeptonic__tt+C / __tt+LF). Each key must
+# match exactly one (sub)sample.
 CLASSES = {
-    "ttHTobb__genMatch": ("tthbb", 0),
-    "TTZToQQ__genMatch": ("ttzbb", 1),
-    "tt+B":         ("ttbb", 2),
-    "tt+C":         ("ttlf", 3),
-    "tt+LF":        ("ttlf", 3),
+    "ttHTobb__genMatch":       ("tthbb", 0),
+    "TTZToQQ__genMatch":       ("ttzbb", 1),
+    "TTbb_SemiLeptonic__tt+B": ("ttbb", 2),     # 4FS tt+B only
+    "TTToSemiLeptonic__tt+C":  ("ttlf", 3),     # 5FS tt+C / tt+LF only
+    "TTToSemiLeptonic__tt+LF": ("ttlf", 3),
 }
 
 # ---------------------------------------------------------------- event selection
@@ -165,6 +167,15 @@ EVENT_PERMUTATIONS = {"t1": [["q1", "q2"]]}
 EVENT_CLASSIFICATIONS = ["signal"]
 FRAC_TRAIN = 0.8
 
+# k-fold training on the event number, fold = event % N_FOLDS (N_FOLDS = 2: even/odd). The model of
+# fold k is trained on the events of the other folds and applied in the analysis only to the events of
+# fold k (../common/spanet_folds.py), so no template event is scored by a model that saw it.
+# parquet_to_h5.py --fold k: training file = event % N_FOLDS != k (all of it; SPANet takes the
+# validation from its end), test file = fold k, i.e. the events the model is applied to (FRAC_TRAIN
+# is then not used). Without --fold the converter makes the single-model FRAC_TRAIN split.
+N_FOLDS = 2
+FOLD_KEY = ("events", "event")          # exported collection / field with the event number
+
 # What the inference (spanet_inference.onnx_inference) can feed: Jet / FatJet / Event any subset (the
 # model's feature lists in spanet_models.py), Lepton and Met fixed; a model trained on other inputs
 # needs the inference extended (../common/make_spanet_configs.py warns)
@@ -213,3 +224,7 @@ def validate():
     for collection, spec in EXPORT.items():
         if spec.get("jagged") and spec.get("max") == 1:
             raise ValueError(f"EXPORT[{collection}]: max = 1 is a flat column, drop 'jagged'")
+    if not (isinstance(N_FOLDS, int) and N_FOLDS >= 1):
+        raise ValueError(f"N_FOLDS = {N_FOLDS}: must be an integer >= 1")
+    if N_FOLDS > 1 and FOLD_KEY[1] not in EXPORT.get(FOLD_KEY[0], {}).get("fields", {}):
+        raise ValueError(f"N_FOLDS = {N_FOLDS} needs the event number {'.'.join(FOLD_KEY)} in EXPORT")

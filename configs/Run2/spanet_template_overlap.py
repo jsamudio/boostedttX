@@ -31,7 +31,9 @@ datacard weight (getZhbbWeight):
 The uncertainty of r and bias is statistical, from the unweighted counts of the held-out events.
 
 The h5 must be the one the scored model (--model, the scores in the pickles) was trained on; f alone
-does not depend on the model.
+does not depend on the model. For single models only: a k-fold model (spanet_models n_folds,
+../common/spanet_folds.py) scores each event with the model that did not train on it, so f = 0 by
+construction (check it per fold with overtraining_check.py on the fold's test file).
 
     cd configs/Run2   (analysis environment, pickles of outputToPkl.py)
     python3 spanet_template_overlap.py --train <dir>/run2_train_<N>.h5 --test <dir>/run2_test_<M>.h5 \\

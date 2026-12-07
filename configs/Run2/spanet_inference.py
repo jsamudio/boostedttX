@@ -22,6 +22,7 @@ from th_reweighting import th_sm_weight
 from eft_genbb import fill_eft_genbb, gen_bb_pair, is_eft_sample
 from spanet_models import SPANET_CLASSES
 from event_variables import event_variables
+from spanet_folds import run_folded
 from dctr import apply_dctr_hdamp, set_default_dctr_columns
 
 sig = ['ttHTobb', 'ttHToNonbb', 'TTZToBB', 'TTZToQQ', 'TTZToLLNuNu', 'ttHSMEFT', 'ttZSMEFT']
@@ -462,7 +463,9 @@ class ZHbbSpanetProcessor(BaseProcessorABC):
                 inputs["Event_data"] = np.stack([values[f] for f in features], axis=1)[:, None, :].astype(np.float32)
                 inputs["Event_mask"] = mask_global
 
-            probs, encoder = _onnx_session(info["path"]).run(["EVENT/signal", "encoder_event_vector"], inputs)
+            # k-fold models (n_folds): each event scored by the model of its event-number fold
+            probs, encoder = run_folded(_onnx_session, model_name, info, ["EVENT/signal", "encoder_event_vector"],
+                                        inputs, ak.to_numpy(ev.event))
             if probs.shape[1] != len(SPANET_CLASSES):
                 raise ValueError(f"{model_name}: {probs.shape[1]} SPANet classes, expected {SPANET_CLASSES}")
             score = {name: probs[:, i] for name, i in SPANET_CLASSES.items()}

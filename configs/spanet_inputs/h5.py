@@ -27,7 +27,8 @@ class SpecialKey(str, Enum):
     Weights = "WEIGHTS"
 
 class H5Dataset:
-    def __init__(self, input_file, output_file, cfg, fully_matched=False, shuffle=True, reweigh=False, entrystop=None, has_data=False):
+    def __init__(self, input_file, output_file, cfg, fully_matched=False, shuffle=True, reweigh=False, entrystop=None, has_data=False,
+                 fold=None):
         # Load several input files into a list
         if type(input_file) == str:
             self.input_files = [input_file]
@@ -42,23 +43,32 @@ class H5Dataset:
         self.reweigh = reweigh
         self.entrystop = entrystop
         self.has_data = has_data
+        self.fold = fold
 
         self.sample_dict = defaultdict(dict)
 
         self.load_config()
+        if self.fold is not None:
+            # k-fold training (cfg "folds", spanet_training.N_FOLDS): train = event % n != fold, test = fold
+            if self.n_folds < 2:
+                raise ValueError("--fold needs a 'folds' section (n >= 2) in the configuration file")
+            if not 0 <= self.fold < self.n_folds:
+                raise ValueError(f"--fold {self.fold}: must be in 0..{self.n_folds - 1}")
+            self.output_file = self.output_file.replace(".h5", f"_fold{self.fold}.h5")
         self.check_output()
         self.dataset = Dataset(self)
         if self.fully_matched:
             self.select_fully_matched()
 
     def get_sample_name(self, input_file):
-        '''Get the sample name from the input file name.'''
+        '''Get the sample name (mapping_sample key) from the input file name, None if no key matches:
+        that (sub)sample is not in the training (e.g. the 5FS tt+B, see spanet_training.CLASSES).'''
         sample_list = []
         for sample in self.mapping_sample.keys():
-            if sample in input_file:
+            if sample in os.path.basename(input_file):
                 sample_list.append(sample)
         if len(sample_list) == 0:
-            raise ValueError(f"Sample name not found in the input file name: {input_file}.\nAvailable samples: {self.mapping_sample.keys()}")
+            return None
         elif len(sample_list) > 1:
             raise ValueError(f"""Multiple sample names found in the input file name: {input_file}.
                                 A single sample name should be specified in the file name.\n
@@ -66,12 +76,13 @@ class H5Dataset:
         return sample_list[0]
 
     def build_labels(self, df, sample):
-        '''Build labels for the classification nodes.'''
-        for s, label in self.mapping_sample.items():
-            if s == sample:
-                df[label] = ak.values_astype(np.ones(len(df), dtype=int), int)
-            else:
-                df[label] = ak.values_astype(np.zeros(len(df), dtype=int), int)
+        '''Build labels for the classification nodes: per class, 1 for the class of this sample and 0
+        otherwise. Several keys can share a class (tt+C and tt+LF -> ttlf): looping over the keys, a later
+        key of the same class used to reset the column to 0 (only these per-class columns; the training
+        target "signal" below was right).'''
+        own = self.mapping_sample[sample]
+        for label in dict.fromkeys(self.mapping_sample.values()):
+            df[label] = ak.values_astype(np.full(len(df), int(label == own), dtype=int), int)
 
         # Define one hot encoded label for multiclassifier
         if self.one_hot_encoding:
@@ -98,11 +109,20 @@ class H5Dataset:
                 raise ValueError(f"Input file {input_file} does not exist.")
             if not input_file.endswith(".parquet"):
                 raise ValueError(f"Input file {input_file} should have the `.parquet` extension.")
+        # Files of (sub)samples without a class (no mapping_sample key) are not in the training
+        skipped = [f for f in self.input_files if self.get_sample_name(f) is None]
+        if skipped:
+            print(f"Skipped, not in the training (no class in mapping_sample): {len(skipped)} files")
+            for f in skipped:
+                print(f"  {f}")
+        input_files = [f for f in self.input_files if f not in skipped]
+        if not input_files:
+            raise ValueError(f"No input file matches a class of mapping_sample {list(self.mapping_sample)}")
         # Read the parquet files
-        print(f"Reading {len(self.input_files)} parquet files: ", self.input_files)
+        print(f"Reading {len(input_files)} parquet files: ", input_files)
         dfs = []
-        for input_file in self.input_files:
-            print("Reading file: ", input_file)
+        for input_file in input_files:
+            print(f"Reading file: {input_file} (class {self.mapping_sample[self.get_sample_name(input_file)]})")
             df = ak.from_parquet(input_file)
             # --- DEBUGGING BLOCK START ---
             if "FatJetSorted" in df.fields:
@@ -157,6 +177,10 @@ class H5Dataset:
         self.xbb_score = xbb["score"] if xbb else None
         self.xbb_wps = dict(xbb["wps"]) if xbb and xbb.get("wps") else {}
         self.min_xbb = xbb.get("min") if xbb else None
+        # Optional k-fold split on the event number (make_spanet_configs.py from spanet_training.N_FOLDS)
+        folds = self.cfg["folds"] if "folds" in self.cfg else None
+        self.n_folds = int(folds["n"]) if folds else 1
+        self.fold_key = (folds["collection"], folds["field"]) if folds else None
 
     def apply_min_xbb(self, df):
         """Keep the events whose candidate (first fat jet of the xbb collection) has score >= min (cfg "xbb")."""
@@ -391,13 +415,30 @@ class Dataset:
     def __init__(self, h5_dataset : H5Dataset):
         self.df = h5_dataset.load_input()
         self.frac_train = h5_dataset.frac_train
+        self.fold, self.n_folds, self.fold_key = h5_dataset.fold, h5_dataset.n_folds, h5_dataset.fold_key
+        if self.fold is not None:
+            n_in = int(self.in_fold().sum())
+            print(f"Fold {self.fold} of {self.n_folds} ({'.'.join(self.fold_key)} % {self.n_folds}): "
+                  f"train {len(self.df) - n_in} events (other folds), test {n_in} events (this fold)")
+
+    def in_fold(self):
+        '''Events of this fold: event number % n_folds == fold.'''
+        collection, field = self.fold_key
+        if collection not in self.df.fields or field not in self.df[collection].fields:
+            raise ValueError(f"k-fold split: no {collection}.{field} (event number) in the parquet files")
+        return ak.to_numpy(self.df[collection][field]).astype(np.int64) % self.n_folds == self.fold
 
     @property
     def train(self):
-        '''Return the training dataset according to the fraction `frac_train`.'''
+        '''Training dataset: the first `frac_train` of the (shuffled) events, or with a fold the events of
+        the other folds.'''
+        if self.fold is not None:
+            return self.df[~self.in_fold()]
         return self.df[:int(self.frac_train*len(self.df))]
 
     @property
     def test(self):
-        '''Return the testing dataset according to the fraction `frac_train`.'''
+        '''Testing dataset: the rest, or with a fold the events of this fold (those the model is applied to).'''
+        if self.fold is not None:
+            return self.df[self.in_fold()]
         return self.df[int(self.frac_train*len(self.df)):]

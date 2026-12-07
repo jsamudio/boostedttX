@@ -157,6 +157,13 @@ python3 parquet_to_h5.py -c ../Run3/spanet/features_h5.yaml -i <dir>/run3_*.parq
   no file paths: SPANet's options file would override the command line). Validation = last 5% of the
   training h5 (`train_validation_split`), so the converter's test h5 stays independent for
   `../spanet_inputs/overtraining_check.py` (train vs test and validation vs test, per class).
+- Even/odd (k-fold) training, `spanet_training.N_FOLDS = 2`, as in Run 2 (commands in the Run 2 README):
+  `parquet_to_h5.py --fold k` for k = 0, 1 (training file `event % 2 != k`, test file `event % 2 == k`),
+  one training and one ONNX file per fold; registry entry `"path": ".../<model>_fold{fold}.onnx",
+  "n_folds": 2`. The inference scores each event (MC and data) with the model of its fold
+  (`../common/spanet_folds.py`), so no template event is scored by a model that saw it.
+- `CLASSES` keys are full (sub)sample names: `parquet_to_h5.py` skips (and prints) the files of
+  (sub)samples without a key, i.e. the 5FS tt+B and the 4FS tt+C / tt+LF, as in Run 2.
 - Xbb working points are not in the export: the parquet keeps the continuous `FatJetSorted.bbtag` and no
   Xbb cut (`SELECTION["min_xbb"] = None`). The training's WPs (`XBB_WPS`, inputs `xbb_wp_L/M/T` =
   bbtag >= cut) and candidate cut (`TRAIN_MIN_XBB`) are applied by `parquet_to_h5.py` (section `xbb` of

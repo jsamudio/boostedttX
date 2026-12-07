@@ -7,7 +7,9 @@ inference step, exported to the pickles (sig/ttbb/ttlf scores -> disc_<model>) a
 its own datacard.
 
 Model options:
-  path            - ONNX file
+  path            - ONNX file; for a k-fold model with "{fold}", e.g. ".../run2_fold{fold}.onnx"
+  n_folds         - k-fold model (spanet_training.N_FOLDS, 2 = even/odd): the file of fold k is applied
+                    only to the events with event % n_folds == k (../common/spanet_folds.py)
   jet_features    - AK4 inputs, subset of pt, eta, sin_phi, cos_phi, btagB
   fatjet_features - AK8 inputs, subset of pt, eta, sin_phi, cos_phi, bbtag, xbb_wp_L, xbb_wp_M, xbb_wp_T
   clean_jets      - True if the model was trained on AK4 jets with dR > 0.8 from the

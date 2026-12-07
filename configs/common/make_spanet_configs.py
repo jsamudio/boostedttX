@@ -59,7 +59,18 @@ def h5_config():
         "classification": {"EVENT": classes + ["signal"]},
         "frac_train": st.FRAC_TRAIN,
         **xbb_config(),
+        **folds_config(),
     }
+
+
+def folds_config():
+    """'folds' section of the h5 config (spanet_training.N_FOLDS / FOLD_KEY): parquet_to_h5.py --fold k
+    writes the training file of fold k (event % n != k) and its test file (event % n == k)."""
+    n = getattr(st, "N_FOLDS", 1)
+    if n <= 1:
+        return {}
+    collection, field = st.FOLD_KEY
+    return {"folds": {"n": int(n), "collection": collection, "field": field}}
 
 
 def xbb_config():
@@ -113,7 +124,10 @@ def check_inference():
 
 
 def check_classes():
-    """Each CLASSES key must match exactly one (sub)sample name; indices must be 0..N-1."""
+    """(Sub)sample names, those without a CLASSES key (not in the training: parquet_to_h5.py skips their
+    files) and problems: a (sub)sample matching several keys, a key matching no or several (sub)samples
+    (a typo would otherwise drop a class silently), class indices not 0..N-1. Matching as in
+    parquet_to_h5.py: key contained in the name."""
     names = []
     for sample, opts in st.SAMPLES.items():
         subs = opts.get("subsamples")
@@ -123,16 +137,22 @@ def check_classes():
             names += [f"{sample}__{s}" for s in subs]
         else:
             names.append(sample)
-    problems = []
+    problems, excluded = [], []
     for name in names:
         keys = [k for k in st.CLASSES if k in name]
-        if len(keys) != 1:
-            problems.append(f"{name}: matches {keys or 'no'} CLASSES key(s)")
+        if not keys:
+            excluded.append(name)
+        elif len(keys) > 1:
+            problems.append(f"{name}: matches several CLASSES keys {keys}")
+    for key in st.CLASSES:
+        matched = [n for n in names if key in n]
+        if len(matched) != 1:
+            problems.append(f"CLASSES key {key}: matches {matched or 'no'} (sub)sample(s), expected exactly one")
     indices = sorted({index for _, index in st.CLASSES.values()})
     if indices != list(range(len(indices))):
         problems.append(f"class indices {indices} are not 0..{len(indices) - 1}: SPANet would get "
                         f"{max(indices) + 1} classes, some of them empty")
-    return names, problems
+    return names, excluded, problems
 
 
 def main():
@@ -141,7 +161,7 @@ def main():
     args = ap.parse_args()
 
     st.validate()
-    names, problems = check_classes()
+    names, excluded, problems = check_classes()
     if problems:
         sys.exit("CLASSES problems:\n  " + "\n  ".join(problems))
 
@@ -165,6 +185,8 @@ def main():
     fatjet = list(st.SPANET_INPUTS["FatJet"][1])
     event = list(st.SPANET_INPUTS["Event"][1]) if "Event" in st.SPANET_INPUTS else []
     print("\n(Sub)samples -> one parquet each:", ", ".join(names))
+    if excluded:
+        print("Not in the training (no CLASSES key; parquet_to_h5.py skips their files):", ", ".join(excluded))
     print("spanet_models.py entry for a model trained on these inputs:")
     xbb_wps = getattr(st, "XBB_WPS", None)
     if any(f.startswith("xbb_wp_") for f in fatjet) and xbb_wps:
@@ -174,7 +196,14 @@ def main():
         fatjet_line = f'               "fatjet_features": {fatjet},\n'
     if getattr(st, "TRAIN_MIN_XBB", None) is not None:
         print(f"Training Xbb cut (h5 conversion): candidate {'.'.join(st.XBB_SCORE)} >= {st.TRAIN_MIN_XBB}")
-    print(f'    "<name>": {{"path": "<model>.onnx",\n'
+    n_folds = getattr(st, "N_FOLDS", 1)
+    if n_folds > 1:
+        print(f"{n_folds}-fold training: parquet_to_h5.py --fold k for k = 0..{n_folds - 1}, one training each; "
+              f"export fold k to <model>_fold<k>.onnx")
+        path_line = f'"path": "<model>_fold{{fold}}.onnx", "n_folds": {n_folds},'
+    else:
+        path_line = '"path": "<model>.onnx",'
+    print(f'    "<name>": {{{path_line}\n'
           f'               "jet_features": {jet},\n'
           f'{fatjet_line}'
           f'               "event_features": {event},\n'

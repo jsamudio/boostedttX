@@ -42,6 +42,7 @@ import analysis_years
 import custom_cut_functions
 import samples
 import event_variables
+import spanet_folds
 import spanet_inference
 import spanet_models
 import spanet_training
@@ -63,8 +64,15 @@ from electron_ss_calibrator import ElectronsScaleSmearCalibrator
 
 for _module in (spanet_inference, custom_cut_functions, analysis_years, samples, spanet_models,
                 spanet_training, spanet_training_workflow, parton_matching, event_variables, xbb_wp_workflow, dctr,
-                btag_eff_workflow):
+                btag_eff_workflow, spanet_folds):
     cloudpickle.register_pickle_by_value(_module)
+
+
+def active_spanet_models():
+    """The ACTIVE_MODELS entries of spanet_models.py, checked (k-fold entries: ../common/spanet_folds.py)."""
+    models = spanet_models.active_models()
+    spanet_folds.check_models(models)
+    return models
 
 LOCALDIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -437,7 +445,7 @@ def build_config(group, eras=None, sample_list=None):
         # reference muon: always the MUO trigger SF, whatever TRIGGER_SFS holds for the analysis
         "trigger_sfs": {era: {**sfs, "mu": "pog"} if reference_muon else sfs
                         for era, sfs in _resolve_trigger_sfs(eras).items()},
-        "spanet_models": spanet_models.active_models() if selection == "analysis" else {},
+        "spanet_models": active_spanet_models() if selection == "analysis" else {},
         "prefilter_btag_mask": selection == "analysis",
         "dctr_hdamp": dctr_options() if selection == "analysis" else None,
         "btag_sfs": _resolve_btag_sfs(eras),

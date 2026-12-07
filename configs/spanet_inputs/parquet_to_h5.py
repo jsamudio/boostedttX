@@ -12,6 +12,9 @@ if __name__ == '__main__':
     parser.add_argument('--reweigh', action='store_true', help='If set, scale event weights by a factor as specified in the configuration file')
     parser.add_argument('--entrystop', type=int, default=None, required=False, help='Number of events to process')
     parser.add_argument('--data', action='store_true', help='Flag to indicate that the input contains data events')
+    parser.add_argument('--fold', type=int, default=None,
+                        help="k-fold training (cfg 'folds', spanet_training.N_FOLDS): <output>_fold<k>_train_<N>.h5 "
+                             "with event %% n != k, <output>_fold<k>_test_<M>.h5 with event %% n == k")
 
     args = parser.parse_args()
 
@@ -23,6 +26,7 @@ if __name__ == '__main__':
         (not args.no_shuffle),
         args.reweigh,
         args.entrystop,
-        args.data
+        args.data,
+        fold=args.fold,
     )
     dataset.save_h5_all()
