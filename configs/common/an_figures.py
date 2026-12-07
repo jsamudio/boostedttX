@@ -49,7 +49,7 @@ AN_SETTINGS = {
         "com": 13.6,
         "lumi_label": "109.8",
         "coffea_dir": "outputs/nominal",
-        "datamc_xbb": ["none", "0.5"],            # the AN appendix: no cut and XbbVsQCD > 0.5
+        "datamc_xbb": ["none", "LP"],             # no cut and the loose WP (analysis_years.XBB_WP_DICT, = training cut)
         "datamc_channel": "all",
         "trigeff_dir": "outputs/nominal/trigeff_{lepton}",
     },
