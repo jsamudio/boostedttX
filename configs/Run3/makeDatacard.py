@@ -138,6 +138,14 @@ VJETS_PDF_UNC   = 1.007
 USE_JET_VARIATIONS = False
 # Processes the jet variations are applied to (as before); the others keep the nominal template
 JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
+# One-sided jet variations: Up only, the nominal template as Down (handleQC). JMR: Gaussian smearing,
+# which cannot narrow the resolution (JMAR, ../common/fatjet_mass_variations.py); a JMRDown pickle of an
+# older production (hybrid smearing) is ignored.
+ONE_SIDED_JET_TAGS = ('JMR',)
+
+
+def jet_variation_sides(tag):
+    return ['Up'] if tag in ONE_SIDED_JET_TAGS else ['Up', 'Down']
 
 
 def jet_nuisance(tag, year):
@@ -322,10 +330,11 @@ class ShapeSystematic(Systematic):
         cls.get_sumw_sumw2 = sumw_sumw2
 
     def makeShapeVarHist(self):
-        """Up/down templates from separately processed (varied) samples, e.g. JES/JER/JMS/JMR."""
+        """Up/down templates from separately processed (varied) samples, e.g. JES/JER/JMS/JMR
+        (one-sided JMR: Up only, handleQC sets Down = nominal)."""
         for process in self.ids:
             for y in self.years:
-                for ud in ['Up', 'Down']:
+                for ud in jet_variation_sides(self.tag):
                     key = f'{process}_{y}_{self.tag}{ud}'
                     if key not in self.data_dict:
                         continue          # no events of this process: handleQC uses the nominal template
@@ -635,7 +644,7 @@ class MakeDataCard:
                             for mc in affected_mc
                             for y in self.years
                             for tag in jet_tags
-                            for ud in ['Up', 'Down']]
+                            for ud in jet_variation_sides(tag)]
 
         all_samples = self.sig + self.bkg + self.data + self.sys_samples
 

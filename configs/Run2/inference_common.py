@@ -19,7 +19,7 @@ Environment overrides (no need to edit any file for these):
                                                  JES_FlavorPure<F>: AK4 jets of that flavour only; JES_FlavorQCD_AK8: AK8 only
                                    JER           AK4 in 6 (|eta|, pT) regions -> AK4PFchs_JER_<region>Up/Down,
                                                  AK8 -> AK8PFPuppi_JERUp/Down
-                                   JMSJMR        AK8 mass scale/resolution -> JMSUp/Down, JMRUp/Down
+                                   JMSJMR        AK8 mass scale/resolution -> JMSUp/Down, JMRUp (Up only)
                                    METUnclust    unclustered energy of the type-1 MET -> METUnclustUp/Down
     PC_NO_ROCHESTER=1            muon Rochester corrections off (impact check against the nominal)
     PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)

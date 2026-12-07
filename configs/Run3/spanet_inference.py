@@ -105,13 +105,13 @@ class ZHbbRun3Processor(BaseProcessorABC):
     # ------------------------------------------------------------------ objects
     # (MET filters and the golden JSON are standard skim cuts in the config: eventFlags, goldenJson)
     def apply_object_preselection(self, variation):
-        # FatJet.mass = GloParT 2-prong regressed mass, in data and MC. JMAR (DNN-regressed masses):
-        # no nominal JMS/JMR correction; the JMS/JMR variations (2% / 3%, PC_JEC_VARIATION=JMSJMR)
-        # in MC, seeded per chunk so every shape variation sees the same random numbers.
+        # FatJet.mass = GloParT 2-prong regressed mass, in data and MC. JMAR (DNN-regressed masses): no
+        # nominal correction; in MC JMSUp/Down (mass x 1.02 / 0.98) and JMRUp (3% Gaussian smearing of
+        # every jet, seeded per chunk), PC_JEC_VARIATION=JMSJMR, common/fatjet_mass_variations.py.
         fatjets = set_fatjet_mass(self.events.FatJet)
         if self._isMC:
-            jms_sf, jmr_sf = jms_jmr_sfs(variation)
-            fatjets = ak.with_field(fatjets, apply_jms_jmr(self.events, fatjets, jms_sf, jmr_sf,
+            jms_sf, jmr_smear = jms_jmr_sfs(variation)
+            fatjets = ak.with_field(fatjets, apply_jms_jmr(fatjets, jms_sf, jmr_smear,
                                                            rng=chunk_rng(self.events), mass=fatjets.mass), "mass")
         self.events['FatJet'] = fatjets
 

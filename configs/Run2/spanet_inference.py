@@ -123,13 +123,11 @@ class ZHbbSpanetProcessor(BaseProcessorABC):
     # (MET filters and the golden JSON are standard skim cuts in the config: eventFlags, goldenJson)
     def apply_object_preselection(self, variation):
         if self._isMC:
-            # JMAR (DNN-regressed masses): no nominal JMS/JMR correction, 2% / 3% uncertainties
-            # (common/fatjet_mass_variations.py). Applied to the raw FatJet collection before cuts;
-            # the stochastic smearing is seeded per chunk, so every shape variation sees the same
-            # random numbers.
-            jms_sf, jmr_sf = jms_jmr_sfs(variation)
-            corrected_mass = apply_jms_jmr(self.events, self.events.FatJet, jms_sf, jmr_sf,
-                                           rng=chunk_rng(self.events))
+            # JMAR (DNN-regressed masses): no nominal correction; JMSUp/Down (mass x 1.02 / 0.98) and
+            # JMRUp (3% Gaussian smearing of every jet, seeded per chunk), common/fatjet_mass_variations.py.
+            # Applied to the raw FatJet collection, before the mass window.
+            jms_sf, jmr_smear = jms_jmr_sfs(variation)
+            corrected_mass = apply_jms_jmr(self.events.FatJet, jms_sf, jmr_smear, rng=chunk_rng(self.events))
         else:
             # Data: the regressed ParticleNet mass (JMS/JMR are MC-only variations)
             corrected_mass = self.events.FatJet.particleNet_mass

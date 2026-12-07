@@ -162,7 +162,7 @@ Shape variations are selected per job with `PC_JEC_VARIATION` (`inference_common
 together, with FlavorQCD replaced by the pure-flavour sources on AK4 jets and FlavorQCD on AK8 jets;
 checked against the JME files), `JER` (AK4 in 6 JME (|eta|, pT) regions, AK8 separately,
 `jet_variation_splits.py`) and `JMSJMR`
-(AK8 mass scale/resolution, 2% / 3%, declared by `../common/fatjet_mass_variations.py`, applied in the processor). MET filters and the golden JSON are applied with the
+(AK8 mass scale/resolution: JMSUp/Down mass x 1.02 / 0.98, JMRUp 3% Gaussian smearing of every jet, no JMRDown; declared by `../common/fatjet_mass_variations.py`, applied in the processor). MET filters and the golden JSON are applied with the
 standard `eventFlags` / `goldenJson` skim cuts; JEC/JER and type-1 MET come from the default
 calibrator sequence.
 
@@ -195,5 +195,5 @@ calibrator sequence.
   data uses the paths of its primary dataset, with SingleMuon events removed from the e/gamma
   dataset, so no data event is counted twice.
 * Correction files, efficiency maps and ONNX sessions are cached per dask worker.
-* The JMR stochastic smearing is seeded per chunk, so it is reproducible and identical
-  for all shape variations.
+* The JMR smearing is seeded per chunk, so it is reproducible. JMR is one-sided (smearing cannot
+  narrow the resolution): the cards use the nominal as Down (`makeDatacard.ONE_SIDED_JET_TAGS`).

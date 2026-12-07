@@ -12,7 +12,7 @@ Environment overrides:
     PC_SAMPLES=ttHTobb,TTLL      only these samples of the group (quick tests)
     PC_SHAPE_CALIBRATOR=...      shape calibrator to run (default: jet_calibration)
     PC_JEC_VARIATION=JES_Total   jet variation to run on top of nominal (default: nominal only);
-                                 JMSJMR: fatjet mass scale/resolution -> JMSUp/Down, JMRUp/Down
+                                 JMSJMR: fatjet mass scale/resolution -> JMSUp/Down, JMRUp (Up only)
                                  (../common/fatjet_mass_variations.py); METUnclust: PUPPI MET
                                  unclustered energy -> unclust_EnUp/Down; EleScaleSmear: electron
                                  scale/smearing -> ele_scaleUp/Down, ele_smearUp/Down
@@ -88,7 +88,7 @@ if ElectronsScaleSmearCalibrator not in CALIBRATORS:
 # Shape-variation runs that are not jet variations: PC_JEC_VARIATION alias -> pocket-coffea shape calibrator
 # (all of its variations run in one job; data are not run with variations, run_pipeline.runs)
 SHAPE_CALIBRATOR_ALIASES = {
-    "JMSJMR": FatJetMassVariations.name,                    # JMSUp/Down, JMRUp/Down
+    "JMSJMR": FatJetMassVariations.name,                    # JMSUp/Down, JMRUp
     "METUnclust": "met_type1_calibration",                  # unclust_EnUp/Down (PUPPI MET unclustered energy)
     "EleScaleSmear": ElectronsScaleSmearCalibrator.name,    # ele_scaleUp/Down, ele_smearUp/Down
 }
