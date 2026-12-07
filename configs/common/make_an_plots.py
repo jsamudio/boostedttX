@@ -9,6 +9,8 @@ and the date.
 
     python3 configs/common/make_an_plots.py --list                    # status of every figure
     python3 configs/common/make_an_plots.py                           # all, except the combine stage
+    python3 configs/common/make_an_plots.py --stage analysis          # scripts only (fast)
+    python3 configs/common/make_an_plots.py --stage notebook --only trigger_ele datamc_2018
     python3 configs/common/make_an_plots.py --only templates nn_edges
     python3 configs/common/make_an_plots.py --stage combine           # in the combine environment
     python3 configs/common/make_an_plots.py --dry-run                 # print the commands only
@@ -55,27 +57,47 @@ def context(fig, out, models):
     return Context(run=fig.run, work=os.path.join(out, ".work", f"{fig.run}_{fig.key}"),
                    model=models.get(fig.run, s["model"]), years=list(years), ttlf_cut=s["ttlf_cut"],
                    card_prefix=s["card_prefix"], era_label=s["era_label"], file_label=s["file_label"],
-                   com=s["com"], lumi=lumi, pickle_dir=ay.PICKLE_DIR, python=sys.executable)
+                   com=s["com"], lumi=lumi, pickle_dir=ay.PICKLE_DIR, python=sys.executable, settings=s)
 
 
 def mtime(path):
-    """Newest modification time of a file, or of the files directly in a directory; None if absent."""
+    """Newest modification time of a file, of the files matching a glob, or of the files directly in a
+    directory; None if absent."""
+    if any(ch in path for ch in "*?["):
+        times = [os.path.getmtime(p) for p in glob.glob(path) if os.path.isfile(p)]
+        return max(times) if times else None
     if os.path.isdir(path):
         times = [os.path.getmtime(p) for p in glob.glob(os.path.join(path, "*")) if os.path.isfile(p)]
         return max(times) if times else None
     return os.path.getmtime(path) if os.path.exists(path) else None
 
 
+def input_time(entry, run_dir):
+    """mtime of an input entry: a path or glob, or a list of alternatives (the first that exists)."""
+    for alternative in (entry if isinstance(entry, (list, tuple)) else [entry]):
+        t = mtime(os.path.join(run_dir, alternative))
+        if t is not None:
+            return t
+    return None
+
+
+def describe(entry, prefix=""):
+    """An input entry as text; alternatives joined by 'or', each with `prefix`."""
+    alternatives = entry if isinstance(entry, (list, tuple)) else [entry]
+    return " or ".join(prefix + a for a in alternatives)
+
+
 def status(fig, ctx, out):
     """(status, missing inputs)."""
-    inputs = [os.path.join(ctx.run_dir, p) for p in fig.inputs(ctx)]
-    missing = [os.path.relpath(p, ctx.run_dir) for p in inputs if mtime(p) is None]
+    inputs = fig.inputs(ctx)
+    times = [input_time(e, ctx.run_dir) for e in inputs]
+    missing = [describe(e, f"configs/{ctx.run}/") for e, t in zip(inputs, times) if t is None]
     outputs = [os.path.join(out, p) for p in fig.outputs(ctx)]
     if missing:
         return "inputs?", missing
     if not all(os.path.exists(p) for p in outputs):
         return "missing", []
-    newest_input = max(mtime(p) for p in inputs) if inputs else 0
+    newest_input = max(times) if times else 0
     return ("stale" if min(os.path.getmtime(p) for p in outputs) < newest_input else "ok"), []
 
 
@@ -115,7 +137,8 @@ def make(fig, ctx, out):
         print(f"  -> {an_path}")
         records[an_path] = {"figure": fig.key, "label": fig.label, "run": fig.run, "model": ctx.model,
                             "years": ctx.years, "ttlf_cut": ctx.ttlf_cut,
-                            "inputs": fig.inputs(ctx), "commands": [shell(c, ctx.run_dir) for c in commands],
+                            "inputs": [describe(e) for e in fig.inputs(ctx)],
+                            "commands": [shell(c, ctx.run_dir) for c in commands],
                             "git": version, "date": now}
     return records
 
@@ -168,7 +191,7 @@ def main():
             st, missing = status(fig, ctx, out)
             print(f"{fig.key:<20} {fig.run:<5} {fig.stage:<9} {st:<8} " + ", ".join(fig.outputs(ctx)))
             for m in missing:
-                print(f"{'':<45}missing input: configs/{fig.run}/{m}")
+                print(f"{'':<45}missing input: {m}")
         return
 
     failed, records = [], {}
@@ -177,7 +200,7 @@ def main():
         print(f"\n[{fig.run} {fig.key}] {fig.note}")
         st, missing = status(fig, ctx, out)
         if missing:
-            print("  missing inputs: " + ", ".join(f"configs/{fig.run}/{m}" for m in missing))
+            print("  missing inputs: " + "; ".join(missing))
             if not args.dry_run:
                 failed.append((fig, "missing inputs"))
                 continue

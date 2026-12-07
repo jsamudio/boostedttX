@@ -13,6 +13,8 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 10% Gaussian smearing of every jet = the JMAR study's template, scaled in the cards by `makeDatacard.JET_TEMPLATE_FRACTION` (0.3 of 10%); no JMRDown: the cards mirror Up or use the nominal, `makeDatacard.ONE_SIDED_JET_DOWN`), the `JMSJMR` calibrator that declares them, per-chunk RNG |
 | `an_figures.py` | registry of the analysis-note figures: per AN file the producer commands, inputs and stage (`AN_SETTINGS`: model, years, two-step cut, card flags per run) |
 | `make_an_plots.py` | makes the AN figures from the registry into one tree with the AN's `figures/` layout, plus `MANIFEST.md` (command, inputs, model, git commit per file); see "Analysis-note figures" below |
+| `run_notebook.py` | runs a notebook's code cells headless (no Jupyter): `--tags` (cell tags, e.g. TrigEff `ele` / `mu`), `--set KEY=VALUE` (notebook parameters) |
+| `nb_params.py` | `param("NAME", default)`: notebook parameter from the environment variable `NB_NAME`, else the default written in the notebook |
 | `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure |
 | `sum_datacards.py` | sums per-year cards into one card + shape file (integrated Run 2 fit) |
 
@@ -27,9 +29,16 @@ python3 ../common/make_an_plots.py                 # all but the combine stage (
 python3 ../common/make_an_plots.py --only templates --dry-run
 rsync -av --exclude .work ../../an_figures/ <AN checkout>/figures/
 ```
-What the AN shows is set in `an_figures.AN_SETTINGS` (model, years, two-step cut, datacard flags); the
-AN file names do not contain the model (it is in `an_figures/MANIFEST.md`). New figure: one `Figure`
-entry in `an_figures.FIGURES`. Stages: `analysis` (scripts), `notebook` and `combine` (to come).
+What the AN shows is set in `an_figures.AN_SETTINGS` (model, years, two-step cut, datacard flags, notebook
+inputs); the AN file names do not contain the model (it is in `an_figures/MANIFEST.md`). New figure: one
+`Figure` entry in `an_figures.FIGURES`. Stages:
+- `analysis`: plot scripts on pickles, edges and cards (Z/H mass, SPANet edges, templates, ROC/score).
+- `notebook`: `DataVsMC.ipynb` (Data/MC appendix; Run 2 also the MC-only SPANet scores) and `TrigEff.ipynb`
+  (trigger efficiencies and SFs) of Run 2 and Run 3, run by `run_notebook.py` with their `NB_*` parameters
+  (era, Xbb selection, plots, output directory, input directory). TrigEff runs with `WRITE_SF=0`: plots only,
+  the trigger SF files read by the analysis are not rewritten. Interactively the notebooks behave as before
+  (the defaults are the values written in them). The Run 2 Data/MC pages leave out the SPANet scores (blind).
+- `combine`: fits and scans (to come).
 
 ## Running an analysis on PBS
 

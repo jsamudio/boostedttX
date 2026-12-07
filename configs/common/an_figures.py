@@ -11,8 +11,10 @@ To add a figure: add a Figure to FIGURES. `outputs`, `commands` and `inputs` are
 Context (settings of the run + the figure's scratch directory `work`). Commands write into ctx.work;
 make_an_plots.py copies the listed outputs to their AN paths.
 
-Stages: 'analysis' (scripts on pickles, edges and cards), 'notebook' (DataVsMC, TrigEff; step 2),
-'combine' (fits and scans in the combine environment; step 3).
+Stages: 'analysis' (scripts on pickles, edges and cards), 'notebook' (DataVsMC and TrigEff, run headless
+by run_notebook.py with NB_* parameters; TrigEff with WRITE_SF=0, so the trigger SF files the analysis
+reads are not touched), 'combine' (fits and scans in the combine environment; step 3).
+An input may be a path, a glob, or a list of alternatives (the first that exists is used).
 """
 import os
 from dataclasses import dataclass
@@ -28,6 +30,24 @@ AN_SETTINGS = {
         "era_label": "Run 2",                     # label of the years together (edges plot)
         "file_label": "Run2",                     # suffix of the AN file names
         "com": 13,
+        # notebooks
+        "coffea_dir": "outputs/nominal",          # DataVsMC: run_pipeline.py layout <dir>/<group>/merged/*.coffea
+        "datamc_xbb": ["none", "LP"],             # Data/MC appendix: one run per Xbb selection (NB_XBB_WP)
+        "scores_xbb": "LP",                       # SPANet score plots (MC only) from this selection
+        "trigeff_dir": "outputs/trigeff/{year}/nominal/trigeff_{lepton}",   # TrigEff COFFEA_DIR per year
+    },
+    "Run3": {
+        "model": "run3_refactor",
+        "years": ["2024"],
+        "ttlf_cut": 0.2,
+        "card_prefix": "datacards/datacard_nominal_disc_{model}_eftTTB_",
+        "era_label": "2024",
+        "file_label": "2024",
+        "com": 13.6,
+        "coffea_dir": "outputs/nominal",
+        "datamc_xbb": ["none", "0.5"],            # the AN appendix: no cut and XbbVsQCD > 0.5
+        "datamc_channel": "all",
+        "trigeff_dir": "outputs/nominal/trigeff_{lepton}",
     },
 }
 
@@ -49,6 +69,7 @@ class Context:
     lumi: float                    # sum of the years' luminosities (analysis_years.LUMI_FB)
     pickle_dir: str                # analysis_years.PICKLE_DIR ('{year}' placeholder)
     python: str                    # interpreter of the commands
+    settings: dict                 # all AN_SETTINGS of the run (notebook settings etc.)
 
     @property
     def run_dir(self):
@@ -74,6 +95,27 @@ class Context:
 
     def w(self, name):
         return os.path.join(self.work, name)
+
+    def notebook(self, name, *settings, tags=None):
+        """Command running a notebook of the run directory headless (run_notebook.py), NB_<KEY>=VALUE."""
+        cmd = [self.python, os.path.join(COMMON, "run_notebook.py"), name]
+        if tags:
+            cmd += ["--tags", *tags]
+        return cmd + ["--set", *settings]
+
+
+def coffea_inputs(directory):
+    """Merged pocket-coffea outputs of a run_pipeline.py output directory (per-dataset or output_all)."""
+    return [os.path.join(directory, "*", "merged", "*.coffea"), os.path.join(directory, "*", "output_all.coffea")]
+
+
+def trigeff_inputs(directory):
+    return [os.path.join(directory, "merged", "*.coffea"), os.path.join(directory, "*.coffea")]
+
+
+def xbb_tag(xbb):
+    """Output tag of the DataVsMC notebooks: NoXbb, XbbLP, Xbb0p5."""
+    return "NoXbb" if xbb in (None, "none") else f"Xbb{xbb}".replace(".", "p")
 
 
 @dataclass
@@ -162,4 +204,75 @@ FIGURES = [
                              "--outdir", c.work]],
         inputs=lambda c: c.pickles(),
         note="ROC curves and score shapes, all years together, datacard selection"),
+]
+
+
+# ---------------------------------------------------------------- notebook stage
+def _trigger_figure(run, lepton, Lep):
+    def directory(c, year):
+        return c.settings["trigeff_dir"].format(year=year, lepton=lepton)
+
+    def outputs(c):
+        out = {}
+        for y in c.years:
+            out[f"trigger/MC_{Lep}_Eff_{y}.pdf"] = f"MC_{Lep}_Eff_{y}.pdf"
+            out[f"trigger/Data_{Lep}_Eff_{y}.pdf"] = f"Data_{Lep}_Eff_{y}.pdf"
+            out[f"trigger/{Lep}_Sf_{y}.pdf"] = f"{Lep}_SF_{y}.pdf"       # the AN spells it _Sf
+        return out
+
+    return Figure(
+        key=f"trigger_{lepton}", label=f"fig:trigger:{lepton}eff{{mc,data}}, fig:trigger:{lepton}sf", run=run,
+        stage="notebook", outputs=outputs,
+        commands=lambda c: [c.notebook("TrigEff.ipynb", f"YEAR={y}", f"COFFEA_DIR={directory(c, y)}",
+                                       f"PLOT_DIR={c.work}", "WRITE_SF=0", tags=[lepton]) for y in c.years],
+        inputs=lambda c: [trigeff_inputs(directory(c, y)) for y in c.years],
+        note=f"{Lep} trigger efficiencies (data, MC) and SFs per year (TrigEff.ipynb, plots only)")
+
+
+def _datamc_figure(run, year):
+    def runs(c):
+        """(Xbb selection, plots) per notebook run; the SPANet scores (Run 2) from scores_xbb."""
+        scores = c.settings.get("scores_xbb")
+        return [(x, ["datamc"] + (["scores"] if scores and x == scores else [])) for x in c.settings["datamc_xbb"]]
+
+    def stem(c, x):
+        channel = c.settings.get("datamc_channel")
+        return f"{year}_{channel}_{xbb_tag(x)}" if channel else f"{year}_{xbb_tag(x)}"
+
+    def outputs(c):
+        out = {}
+        for x, plots in runs(c):
+            out[f"baseline/Data_MC_WeightSys_{stem(c, x)}.pdf"] = f"Data_MC_WeightSys_{stem(c, x)}.pdf"
+            if "scores" in plots:
+                out[f"spanet/SPANet_scores_{stem(c, x)}.pdf"] = f"SPANet_scores_{stem(c, x)}.pdf"
+        return out
+
+    def commands(c):
+        cmds = []
+        for x, plots in runs(c):
+            settings = [f"TARGET_ERA={year}", f"XBB_WP={x}", f"PLOTS={','.join(plots)}", f"PLOT_DIR={c.work}",
+                        f"COFFEA_DIR={c.settings['coffea_dir']}"]
+            if run == "Run2":
+                settings += ["SHOW_DATA=1", f"SPANET_MODEL={c.model}"]
+            if c.settings.get("datamc_channel"):
+                settings += [f"CHANNEL={c.settings['datamc_channel']}"]
+            cmds.append(c.notebook("DataVsMC.ipynb", *settings))
+        return cmds
+
+    def inputs(c):
+        extra = ["btag_norm.json"] if run == "Run2" else [f"process_norms/process_norms_{year}.json"]
+        return [coffea_inputs(c.settings["coffea_dir"])] + extra
+
+    labels = f"fig:datamc:{year}:*" + (", fig:spanet_scores_years" if run == "Run2" else "")
+    return Figure(key=f"datamc_{year}", label=labels, run=run, stage="notebook", outputs=outputs,
+                  commands=commands, inputs=inputs,
+                  note=f"Data/MC appendix {year}" + (" and SPANet scores (MC only)" if run == "Run2" else "")
+                       + " (DataVsMC.ipynb)")
+
+
+FIGURES += [
+    _trigger_figure("Run2", "ele", "Ele"),
+    _trigger_figure("Run2", "mu", "Mu"),
+    *[_datamc_figure("Run2", y) for y in AN_SETTINGS["Run2"]["years"]],
+    _datamc_figure("Run3", "2024"),
 ]
