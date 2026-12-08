@@ -345,6 +345,11 @@ def edges_of(var):
     return np.linspace(lo, hi, n + 1)
 
 
+def _bincount(idx, weights=None, nbins=0):
+    """np.bincount as float64 (np.bincount returns integers for an empty selection, even with float weights)."""
+    return np.bincount(idx, weights, nbins).astype(np.float64)
+
+
 def _bin_index(var, x):
     """Bin index per event (overflow into the last bin, underflow / undefined (-999) -> -1)."""
     e = edges_of(var)
@@ -535,10 +540,10 @@ def _fill_mc(S, H, df):
                 nb = len(edges_of(var)) - 1
                 e = H.entry((s, era, var, proc), nb)
                 i = ix[ok]
-                e['nom'] += np.bincount(i, w[ok], nb)
-                e['err2'] += np.bincount(i, w[ok] ** 2, nb)
+                e['nom'] += _bincount(i, w[ok], nb)
+                e['err2'] += _bincount(i, w[ok] ** 2, nb)
                 for name, up, dn in variations:
-                    ud = np.stack([np.bincount(i, up[ok], nb), np.bincount(i, dn[ok], nb)])
+                    ud = np.stack([_bincount(i, up[ok], nb), _bincount(i, dn[ok], nb)])
                     if name in e['var']:
                         e['var'][name] += ud
                     else:
@@ -546,7 +551,7 @@ def _fill_mc(S, H, df):
                 if members is not None:
                     nm = members.shape[0]
                     flat = (np.arange(nm)[:, None] * nb + i[None, :]).ravel()
-                    h = np.bincount(flat, members[:, ok].ravel(), nm * nb).reshape(nm, nb)
+                    h = _bincount(flat, members[:, ok].ravel(), nm * nb).reshape(nm, nb)
                     if e['pdf'] is None:
                         e['pdf'] = h
                     elif e['pdf'].shape == h.shape:
@@ -580,8 +585,8 @@ def _fill_data(S, H, cols, era):
         for s, m in sels.items():
             ok = m & (ix >= 0)
             e = H.entry((s, era, var, DATA), nb)
-            e['nom'] += np.bincount(ix[ok], minlength=nb)
-            e['err2'] += np.bincount(ix[ok], minlength=nb)
+            e['nom'] += _bincount(ix[ok], None, nb)
+            e['err2'] += _bincount(ix[ok], None, nb)
     for s, m in sels.items():
         H.counts[(s, era, DATA)] += [m.sum(), m.sum()]
 
