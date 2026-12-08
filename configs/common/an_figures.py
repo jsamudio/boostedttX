@@ -143,6 +143,8 @@ class Figure:
     commands: Callable[[Context], list]        # [[argv], ...], run in configs/<run>
     inputs: Callable[[Context], list]          # files / directories (relative to configs/<run>)
     note: str = ""
+    # numbers for the AN tables: {path under <out>/numbers/: file written in ctx.work} (an_tables.py)
+    numbers: Optional[Callable[[Context], dict]] = None
 
 
 # ---------------------------------------------------------------- analysis stage
@@ -254,7 +256,8 @@ def _trigger_figure(run, lepton, Lep):
         commands=lambda c: [c.notebook("TrigEff.ipynb", f"YEAR={y}", f"COFFEA_DIR={directory(c, y)}",
                                        f"PLOT_DIR={c.work}", "WRITE_SF=0", tags=[lepton]) for y in c.trigger_eras],
         inputs=lambda c: [trigeff_inputs(directory(c, y)) for y in c.trigger_eras],
-        note=f"{Lep} trigger efficiencies (data, MC) and SFs per era (TrigEff.ipynb, plots only)")
+        note=f"{Lep} trigger efficiencies (data, MC) and SFs per era (TrigEff.ipynb, plots only)",
+        numbers=lambda c: {f"{c.run}/AN_numbers_{Lep}_{y}.json": f"AN_numbers_{Lep}_{y}.json" for y in c.trigger_eras})
 
 
 def _datamc_figure(run, year):

@@ -5,7 +5,9 @@ Make the analysis-note figures from one place (registry: an_figures.py).
 Every figure is made in a scratch directory (<out>/.work/<run>_<key>) by its producer scripts, run in
 configs/<run>, and its files are copied to <out>/<AN path>, the same layout as the AN's figures/
 directory. <out>/MANIFEST.md records, per AN file, the command, the inputs, the model, the git commit
-and the date.
+and the date. <out>/TABLES.md has the numbers of the AN tables as LaTeX rows (an_tables.py: trigger alpha
+and uncertainties, eta symmetry, bins, Xbb working points, ttX cross-section uncertainty); it is rewritten
+and printed after every run, or alone with --tables.
 
     python3 configs/common/make_an_plots.py --list                    # status of every figure
     python3 configs/common/make_an_plots.py                           # all, except the combine stage
@@ -14,9 +16,11 @@ and the date.
     python3 configs/common/make_an_plots.py --only templates nn_edges
     python3 configs/common/make_an_plots.py --stage combine           # in the combine environment
     python3 configs/common/make_an_plots.py --dry-run                 # print the commands only
+    python3 configs/common/make_an_plots.py --tables                  # only rewrite and print TABLES.md
     python3 configs/common/make_an_plots.py --model Run2=noOverlap_MultiWP --out an_figures_test
 
-Copy to the AN afterwards, e.g. rsync -av an_figures/ <AN checkout>/figures/ (--exclude .work).
+Copy to the AN afterwards, e.g. rsync -av an_figures/ <AN checkout>/figures/ (--exclude .work --exclude numbers
+--exclude '*.md' --exclude MANIFEST.json).
 
 Status (--list): ok (all outputs there and newer than the inputs), stale (an input is newer),
 missing (an output is not there), inputs? (an input is missing: the figure cannot be made).
@@ -25,7 +29,6 @@ The commands use the interpreter that runs this script (the producers need the a
 import argparse
 import datetime
 import glob
-import importlib.util
 import json
 import os
 import shlex
@@ -35,18 +38,18 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from an_figures import AN_SETTINGS, CONFIGS, FIGURES, Context  # noqa: E402
+import an_tables  # noqa: E402
 
 REPO = os.path.dirname(CONFIGS)
 STAGES = ["analysis", "notebook", "combine"]
 
 
-def run_config(run):
-    """analysis_years.py of a run (stdlib only), loaded under its own name."""
-    path = os.path.join(CONFIGS, run, "analysis_years.py")
-    spec = importlib.util.spec_from_file_location(f"analysis_years_{run}", path)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
+run_config = an_tables.run_config
+
+
+def numbers_of(fig, ctx):
+    """{path under <out>/numbers/: file in ctx.work} of a figure (AN table numbers), empty if none."""
+    return fig.numbers(ctx) if fig.numbers else {}
 
 
 def context(fig, out, models):
@@ -92,7 +95,8 @@ def status(fig, ctx, out):
     inputs = fig.inputs(ctx)
     times = [input_time(e, ctx.run_dir) for e in inputs]
     missing = [describe(e, f"configs/{ctx.run}/") for e, t in zip(inputs, times) if t is None]
-    outputs = [os.path.join(out, p) for p in fig.outputs(ctx)]
+    outputs = [os.path.join(out, p) for p in fig.outputs(ctx)] + \
+              [os.path.join(out, "numbers", p) for p in numbers_of(fig, ctx)]
     if missing:
         return "inputs?", missing
     if not all(os.path.exists(p) for p in outputs):
@@ -126,7 +130,8 @@ def make(fig, ctx, out):
         print("  $", shell(cmd, ctx.run_dir), flush=True)
         subprocess.run([str(a) for a in cmd], cwd=ctx.run_dir, check=True)
     produced = fig.outputs(ctx)
-    absent = [f for f in produced.values() if not os.path.exists(ctx.w(f))]
+    numbers = numbers_of(fig, ctx)
+    absent = [f for f in list(produced.values()) + list(numbers.values()) if not os.path.exists(ctx.w(f))]
     if absent:
         raise RuntimeError(f"the commands did not write {absent} (in {ctx.work})")
     records, version, now = {}, git_version(), datetime.datetime.now().isoformat(timespec="seconds")
@@ -140,6 +145,11 @@ def make(fig, ctx, out):
                             "inputs": [describe(e) for e in fig.inputs(ctx)],
                             "commands": [shell(c, ctx.run_dir) for c in commands],
                             "git": version, "date": now}
+    for path, name in numbers.items():                   # AN table numbers (TABLES.md), not AN files
+        dest = os.path.join(out, "numbers", path)
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.copy2(ctx.w(name), dest)
+        print(f"  -> numbers/{path}")
     return records
 
 
@@ -171,6 +181,7 @@ def main():
     ap.add_argument("--out", default=os.path.join(REPO, "an_figures"), help="output tree (AN figures/ layout)")
     ap.add_argument("--dry-run", action="store_true", help="print the commands, run nothing")
     ap.add_argument("--fail-fast", action="store_true", help="stop at the first failing figure")
+    ap.add_argument("--tables", action="store_true", help="only rewrite and print <out>/TABLES.md")
     args = ap.parse_args()
 
     models = dict(m.split("=", 1) for m in args.model)
@@ -179,6 +190,10 @@ def main():
     if unknown:
         ap.error(f"unknown figure(s) {sorted(unknown)}; known: {sorted(keys)}")
     out = os.path.abspath(args.out)
+    if args.tables:
+        print(an_tables.write(out, models))
+        print(f"\nWrote {os.path.join(out, 'TABLES.md')}")
+        return
     selected = [f for f in FIGURES
                 if (args.list or f.stage in args.stage)
                 and (args.only is None or f.key in args.only)
@@ -209,6 +224,8 @@ def main():
                 print("  $", shell(cmd, ctx.run_dir))
             for an_path, name in fig.outputs(ctx).items():
                 print(f"  -> {an_path}  (from {name})")
+            for path, name in numbers_of(fig, ctx).items():
+                print(f"  -> numbers/{path}  (from {name})")
             continue
         try:
             records.update(make(fig, ctx, out))
@@ -221,6 +238,9 @@ def main():
     if records:
         write_manifest(out, records)
         print(f"\nWrote {len(records)} AN file(s) under {out} (MANIFEST.md)")
+    if not args.dry_run:
+        print("\n" + an_tables.write(out, models))
+        print(f"\nWrote {os.path.join(out, 'TABLES.md')}")
     if failed:
         print("\nNot made: " + ", ".join(f"{f.run}/{f.key} ({why})" for f, why in failed))
         sys.exit(1)

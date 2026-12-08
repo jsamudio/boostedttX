@@ -11,6 +11,7 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `run_options_pbs.yaml` | template run options (queue, cores, memory, image, binds, splitting) |
 | `met_calibration.py` | type-1 PF MET for Run 2 UL, consistent in data and MC (replaces pocket-coffea's `METCalibrator`) |
 | `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 10% Gaussian smearing of every jet = the JMAR study's template, scaled in the cards by `makeDatacard.JET_TEMPLATE_FRACTION` (0.3 of 10%); no JMRDown: the cards mirror Up or use the nominal, `makeDatacard.ONE_SIDED_JET_DOWN`), the `JMSJMR` calibrator that declares them, per-chunk RNG |
+| `an_tables.py` | numbers of the AN tables as LaTeX rows (`TABLES.md`, written and printed by `make_an_plots.py`): trigger alpha / uncertainty ranges / eta symmetry (from the TrigEff `AN_numbers_*.json`), bins per channel, Xbb WPs, ttX cross-section uncertainty |
 | `an_figures.py` | registry of the analysis-note figures: per AN file the producer commands, inputs and stage (`AN_SETTINGS`: model, years, two-step cut, card flags per run) |
 | `make_an_plots.py` | makes the AN figures from the registry into one tree with the AN's `figures/` layout, plus `MANIFEST.md` (command, inputs, model, git commit per file); see "Analysis-note figures" below |
 | `run_notebook.py` | runs a notebook's code cells headless (no Jupyter): `--tags` (cell tags, e.g. TrigEff `ele` / `mu`), `--set KEY=VALUE` (notebook parameters) |
@@ -28,7 +29,8 @@ cd configs/Run2
 python3 ../common/make_an_plots.py --list          # per figure: ok / stale / missing / inputs?
 python3 ../common/make_an_plots.py                 # all but the combine stage (in the analysis environment)
 python3 ../common/make_an_plots.py --only templates --dry-run
-rsync -av --exclude .work ../../an_figures/ <AN checkout>/figures/
+python3 ../common/make_an_plots.py --tables        # only rewrite and print TABLES.md
+rsync -av --exclude .work --exclude numbers --exclude '*.md' --exclude MANIFEST.json ../../an_figures/ <AN checkout>/figures/
 ```
 What the AN shows is set in `an_figures.AN_SETTINGS` (model, years, two-step cut, datacard flags, notebook
 inputs); the AN file names do not contain the model (it is in `an_figures/MANIFEST.md`). New figure: one
@@ -41,8 +43,12 @@ inputs); the AN file names do not contain the model (it is in `an_figures/MANIFE
   (the defaults are the values written in them). The Run 2 Data/MC pages leave out the SPANet scores (blind).
 - `combine`: fits and scans (on hold).
 
-Run 3 has the edges, templates, trigger and Data/MC figures (`--runs Run3`); the Z/H mass and ROC/score
-scripts exist for Run 2 only. Figures not in the AN yet are marked so in `--list` (label).
+After every run `an_figures/TABLES.md` is rewritten and printed: LaTeX rows for `tab:trigsf_unc`,
+`tab:etasym:ele`/`:mu` and the non-prompt fraction (from the `AN_numbers_<Lep>_<era>.json` that TrigEff writes next to
+its plots, kept in `an_figures/numbers/<run>/`), `tab:nbins` (edges of the AN model + makeDatacard bins), `tab:xbb_wps`
+and the ttX scale / PDF uncertainty (`process_norms_<year>.json`). Tables with missing inputs say what is missing.
+
+Run 3 has the same figures (`--runs Run3`). Figures not in the AN yet are marked so in `--list` (label).
 
 ## Running an analysis on PBS
 
