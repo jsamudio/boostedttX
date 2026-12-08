@@ -11,6 +11,7 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `run_options_pbs.yaml` | template run options (queue, cores, memory, image, binds, splitting) |
 | `met_calibration.py` | type-1 PF MET for Run 2 UL, consistent in data and MC (replaces pocket-coffea's `METCalibrator`) |
 | `fatjet_mass_variations.py` | JMS/JMR of the DNN-regressed fatjet mass (JMAR: no nominal correction; JMSUp/Down mass x 1.02 / 0.98, JMRUp 10% Gaussian smearing of every jet = the JMAR study's template, scaled in the cards by `makeDatacard.JET_TEMPLATE_FRACTION` (0.3 of 10%); no JMRDown: the cards mirror Up or use the nominal, `makeDatacard.ONE_SIDED_JET_DOWN`), the `JMSJMR` calibrator that declares them, per-chunk RNG |
+| `datamc.py` | Data/MC comparison and SPANet score plots of both runs (`DataVsMC.ipynb` is a thin wrapper): MC read with the run's `outputToPkl.read_samples`, weight / processes / nuisances of the run's datacards (shape + lnN, years combined with the cards' correlations), every file read once for all years and Xbb selections, in parallel, cached in `<run>/datamc_cache/` |
 | `an_tables.py` | numbers of the AN tables as LaTeX rows (`TABLES.md`, written and printed by `make_an_plots.py`): trigger alpha / uncertainty ranges / eta symmetry (from the TrigEff `AN_numbers_*.json`), bins per channel, Xbb WPs, ttX cross-section uncertainty |
 | `an_figures.py` | registry of the analysis-note figures: per AN file the producer commands, inputs and stage (`AN_SETTINGS`: model, years, two-step cut, card flags per run) |
 | `make_an_plots.py` | makes the AN figures from the registry into one tree with the AN's `figures/` layout, plus `MANIFEST.md` (command, inputs, model, git commit per file); see "Analysis-note figures" below |
@@ -36,7 +37,8 @@ What the AN shows is set in `an_figures.AN_SETTINGS` (model, years, two-step cut
 inputs); the AN file names do not contain the model (it is in `an_figures/MANIFEST.md`). New figure: one
 `Figure` entry in `an_figures.FIGURES`. Stages:
 - `analysis`: plot scripts on pickles, edges and cards (Z/H mass, SPANet edges, templates, ROC/score).
-- `notebook`: `DataVsMC.ipynb` (Data/MC appendix; Run 2 also the MC-only SPANet scores) and `TrigEff.ipynb`
+- `notebook`: `DataVsMC.ipynb` (Data/MC appendix per year and summed over the run, and the MC-only SPANet scores; both
+  runs through `datamc.py`, one notebook run per analysis run) and `TrigEff.ipynb`
   (trigger efficiencies and SFs; Run 2 per era, 2016 PreVFP / PostVFP separate, as the SFs) of Run 2 and Run 3, run by `run_notebook.py` with their `NB_*` parameters
   (era, Xbb selection, plots, output directory, input directory). TrigEff runs with `WRITE_SF=0`: plots only,
   the trigger SF files read by the analysis are not rewritten. Interactively the notebooks behave as before

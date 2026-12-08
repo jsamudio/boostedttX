@@ -12,7 +12,7 @@ and printed after every run, or alone with --tables.
     python3 configs/common/make_an_plots.py --list                    # status of every figure
     python3 configs/common/make_an_plots.py                           # all, except the combine stage
     python3 configs/common/make_an_plots.py --stage analysis          # scripts only (fast)
-    python3 configs/common/make_an_plots.py --stage notebook --only trigger_ele datamc_2018
+    python3 configs/common/make_an_plots.py --stage notebook --only trigger_ele datamc
     python3 configs/common/make_an_plots.py --only templates nn_edges
     python3 configs/common/make_an_plots.py --stage combine           # in the combine environment
     python3 configs/common/make_an_plots.py --dry-run                 # print the commands only

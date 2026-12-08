@@ -33,7 +33,8 @@ AN_SETTINGS = {
         "lumi_label": "138",                      # fb-1, luminosity label of the summed-years figures
         # notebooks
         "coffea_dir": "outputs/nominal",          # DataVsMC: run_pipeline.py layout <dir>/<group>/merged/*.coffea
-        "datamc_xbb": ["none", "LP"],             # Data/MC appendix: one run per Xbb selection (NB_XBB_WP)
+        "datamc_xbb": ["none", "LP"],             # Data/MC appendix: Xbb selections (one notebook run, NB_XBB_WPS)
+        "datamc_targets": ["2016", "2017", "2018", "Run2"],   # per year and the summed Run 2
         "scores_xbb": "LP",                       # SPANet score plots (MC only) from this selection
         "trigeff_dir": "outputs/trigeff/{year}/nominal/trigeff_{lepton}",   # TrigEff COFFEA_DIR per era
         # trigger SFs are derived and applied per era (ele/muon_trig_sf_<era>.json.gz): one row per era
@@ -50,6 +51,7 @@ AN_SETTINGS = {
         "lumi_label": "110",                      # whole fb-1 on every 2024 figure
         "coffea_dir": "outputs/nominal",
         "datamc_xbb": ["none", "LP"],             # no cut and the loose WP (analysis_years.XBB_WP_DICT, = training cut)
+        "datamc_targets": ["2024"],
         "scores_xbb": "LP",
         "datamc_channel": "all",
         "trigeff_dir": "outputs/nominal/trigeff_{lepton}",
@@ -260,44 +262,43 @@ def _trigger_figure(run, lepton, Lep):
         numbers=lambda c: {f"{c.run}/AN_numbers_{Lep}_{y}.json": f"AN_numbers_{Lep}_{y}.json" for y in c.trigger_eras})
 
 
-def _datamc_figure(run, year):
-    def runs(c):
-        """(Xbb selection, plots) per notebook run; the SPANet scores (MC only) from scores_xbb."""
-        scores = c.settings.get("scores_xbb")
-        return [(x, ["datamc"] + (["scores"] if scores and x == scores else [])) for x in c.settings["datamc_xbb"]]
-
-    def stem(c, x):
+def _datamc_figure(run):
+    """One DataVsMC.ipynb run per analysis run (common/datamc.py): every output file read once for all targets
+    (years, summed run) and Xbb selections; the SPANet scores (MC only) of every target from scores_xbb."""
+    def stem(c, target, x):
         channel = c.settings.get("datamc_channel")
-        return f"{year}_{channel}_{xbb_tag(x)}" if channel else f"{year}_{xbb_tag(x)}"
+        return "_".join([target] + ([channel] if channel else []) + [xbb_tag(x)])
 
     def outputs(c):
         out = {}
-        for x, plots in runs(c):
-            out[f"baseline/Data_MC_WeightSys_{stem(c, x)}.pdf"] = f"Data_MC_WeightSys_{stem(c, x)}.pdf"
-            if "scores" in plots:
-                out[f"spanet/SPANet_scores_{stem(c, x)}.pdf"] = f"SPANet_scores_{stem(c, x)}.pdf"
+        for t in c.settings["datamc_targets"]:
+            for x in c.settings["datamc_xbb"]:
+                out[f"baseline/Data_MC_WeightSys_{stem(c, t, x)}.pdf"] = f"Data_MC_WeightSys_{stem(c, t, x)}.pdf"
+            if c.settings.get("scores_xbb"):
+                x = c.settings["scores_xbb"]
+                out[f"spanet/SPANet_scores_{stem(c, t, x)}.pdf"] = f"SPANet_scores_{stem(c, t, x)}.pdf"
         return out
 
     def commands(c):
-        cmds = []
-        for x, plots in runs(c):
-            settings = [f"TARGET_ERA={year}", f"XBB_WP={x}", f"PLOTS={','.join(plots)}", f"PLOT_DIR={c.work}",
-                        f"COFFEA_DIR={c.settings['coffea_dir']}", f"SPANET_MODEL={c.model}"]
-            if run == "Run2":
-                settings += ["SHOW_DATA=1"]
-            if c.settings.get("datamc_channel"):
-                settings += [f"CHANNEL={c.settings['datamc_channel']}"]
-            cmds.append(c.notebook("DataVsMC.ipynb", *settings))
-        return cmds
+        plots = ["datamc"] + (["scores"] if c.settings.get("scores_xbb") else [])
+        settings = [f"TARGET_ERAS={','.join(c.settings['datamc_targets'])}",
+                    f"XBB_WPS={','.join(c.settings['datamc_xbb'])}", f"PLOTS={','.join(plots)}",
+                    f"SCORES_XBB={c.settings.get('scores_xbb') or 'LP'}", f"PLOT_DIR={c.work}",
+                    f"COFFEA_DIR={c.settings['coffea_dir']}", f"SPANET_MODEL={c.model}", "SHOW_DATA=1"]
+        if c.settings.get("datamc_channel"):
+            settings += [f"CHANNEL={c.settings['datamc_channel']}"]
+        return [c.notebook("DataVsMC.ipynb", *settings)]
 
     def inputs(c):
-        extra = ["btag_norm.json"] if run == "Run2" else [f"process_norms/process_norms_{year}.json"]
-        return [coffea_inputs(c.settings["coffea_dir"])] + extra
+        years = sorted({y for t in c.settings["datamc_targets"] for y in (c.years if t == run else [t])})
+        extra = ["btag_norm.json"] if run == "Run2" else []
+        return [coffea_inputs(c.settings["coffea_dir"])] + extra + [f"process_norms/process_norms_{y}.json"
+                                                                    for y in years]
 
-    labels = f"fig:datamc:{year}:*, fig:spanet_scores_years" + _not_in_an(run)
-    return Figure(key=f"datamc_{year}", label=labels, run=run, stage="notebook", outputs=outputs,
+    labels = "fig:datamc:*, fig:spanet_scores_years" + _not_in_an(run)
+    return Figure(key="datamc", label=labels, run=run, stage="notebook", outputs=outputs,
                   commands=commands, inputs=inputs,
-                  note=f"Data/MC appendix {year} and SPANet scores (MC only) (DataVsMC.ipynb)")
+                  note="Data/MC appendix (per year and summed) and SPANet scores, MC only (DataVsMC.ipynb, datamc.py)")
 
 
 FIGURES += [
@@ -305,6 +306,6 @@ FIGURES += [
     _trigger_figure("Run2", "mu", "Mu"),
     _trigger_figure("Run3", "ele", "Ele"),
     _trigger_figure("Run3", "mu", "Mu"),
-    *[_datamc_figure("Run2", y) for y in AN_SETTINGS["Run2"]["years"]],
-    _datamc_figure("Run3", "2024"),
+    _datamc_figure("Run2"),
+    _datamc_figure("Run3"),
 ]
