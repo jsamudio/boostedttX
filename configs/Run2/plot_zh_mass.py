@@ -43,7 +43,7 @@ SIGNAL_SCALE = 10
 GEN_BB_PT_PLOT_BINS = np.array([0, 50, 100, 150, 200, 300, 400, 600, 1000])
 # stacked backgrounds, bottom to top (process names of the pickles)
 BACKGROUNDS = [
-    ("ttX",       ["ttX"],       r"$t\bar{t}t\bar{t}$, $t\bar{t}\gamma$, $t\bar{t}W$", "#b2182b"),
+    ("ttX",       ["ttX"],       r"$t\bar{t}W$, $t\bar{t}t\bar{t}$, tHW, tHq, tZq",  "#b2182b"),
     ("SingleTop", ["SingleTop"], "single top",                                         "#8c564b"),
     ("tt_B",      ["tt_B"],      r"$t\bar{t}+b\bar{b}$",                               "#4daf4a"),
     ("TTBar",     ["TTBar"],     r"$t\bar{t}$+LF, $t\bar{t}+c\bar{c}$",                "#ff9933"),

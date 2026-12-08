@@ -32,6 +32,7 @@ import numpy as np
 import pandas as pd
 
 from outvars import nominal_weight_factors
+from samples import is_dropped
 
 # Jet multiplicity bins: [lo, hi). The last bin collects everything above.
 NJET_EDGES = [0, 5, 6, 7, 8, 9, 1000]
@@ -115,6 +116,8 @@ def read_calib(coffea_files, category='btag_calib', variations=None, samples=Non
 
     def add(variation, dataset, sample, sums, genweight_df):
         if (variations and variation not in variations) or (dataset, sample, variation) in seen:
+            return
+        if is_dropped(dataset):                          # samples.DROPPED_DATASETS (e.g. TTGJets)
             return
         seen.add((dataset, sample, variation))
         era = find_era(dataset)

@@ -28,7 +28,7 @@ from coffea.util import load
 
 import outvars
 from analysis_years import ERA_RE, find_era, ERA_TO_YEAR, LUMI_FB, PICKLE_DIR
-from samples import PICKLE_SIGNAL, PICKLE_BACKGROUND
+from samples import PICKLE_SIGNAL, PICKLE_BACKGROUND, is_dropped
 from spanet_models import ACTIVE_MODELS, score_columns
 from th_reweighting import is_th
 
@@ -54,7 +54,7 @@ XSEC_DICT = {
     "TTZToQQ": 0.6977, "TTZToBB": 0.1509, "TTToHadronic": 380.095,
     "TTToSemiLeptonic": 364.018, "TTTo2L2Nu": 88.29, "TTbb_Hadronic": 9.286,
     "TTbb_SemiLeptonic": 8.168, "TTbb_2L2Nu": 1.807, "TTWJetsToLNu": 0.2163,
-    "TTWJetsToQQ": 0.4432, "TTTT": 0.008091, "TTGJets": 3.774,
+    "TTWJetsToQQ": 0.4432, "TTTT": 0.008091,     # TTGJets (3.774) dropped: samples.DROPPED_DATASETS
     # tH (YR4 SM values, as in the previous analysis; SM-reweighted, th_reweighting.py) and tZq (Z -> ll)
     "THQ": 0.07425, "THW": 0.01517, "tZq_ll": 0.0758,
     "ST_tW_top": 39.65, "ST_tW_antitop": 39.65, "ST_s_channel": 3.608,
@@ -133,6 +133,8 @@ class OutputToPkl:
             if sample not in filein['columns']:
                 continue
             for dataset in filein['columns'][sample].keys():
+                if is_dropped(dataset):                  # e.g. TTGJets in older outputs (samples.py)
+                    continue
                 by_var = filein['columns'][sample][dataset].get(CATEGORY, {})
                 if variation not in by_var:
                     continue

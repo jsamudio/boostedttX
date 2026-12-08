@@ -29,6 +29,17 @@ DATASET_JSONS = [
 #   THQ, THW, tZq_ll: tH and tZq (Z -> ll) for the ttX sample, datasets/th_tzq_definitions.json
 PENDING_DATASET_JSONS = {"THQ": "ttX", "THW": "ttX", "tZq_ll": "ttX"}
 
+# Datasets dropped from the analysis that older outputs may still contain; skipped when the outputs are read
+# (outputToPkl, make_process_norms, btag_norm, DataVsMC.ipynb). TTGJets: ttgamma is already in the ttbar
+# samples (photon radiation in the parton shower) and no ttgamma/ttbar overlap removal is applied, so it was
+# double counted; removed from datasets/ttX.json (2026-12-08). Run 3 has no ttgamma sample.
+DROPPED_DATASETS = ["TTGJets"]
+
+
+def is_dropped(dataset):
+    """True for a dataset (<name>_<era>) of DROPPED_DATASETS."""
+    return any(dataset == name or dataset.startswith(name + "_") for name in DROPPED_DATASETS)
+
 # ---------------------------------------------------------------- sample groups
 SIGNAL_SAMPLES = ["ttHTobb", "ttHToNonbb", "TTZToQQ", "TTZToLLNuNu", "TTZToBB"]
 TTBAR_SAMPLES = ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu",

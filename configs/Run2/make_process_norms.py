@@ -47,6 +47,7 @@ from coffea.util import load
 
 from analysis_years import find_era, ERA_TO_YEAR, LUMI_FB
 from outputToPkl import XSEC_DICT, ERA_SUFFIX
+from samples import is_dropped
 from theory_norms import GEN_PT_BINS
 from pdf_uncertainty import pdf_up_down, alphas_up_down, has_alphas
 
@@ -219,6 +220,7 @@ def read_theory_sums(paths):
         # theory_sums[sample][dataset]: merge per dataset, since one sample's datasets can be spread over
         # several files (per-dataset merge); a dataset seen twice would be double counted -> error
         for sample, by_dataset in out.get("theory_sums", {}).items():
+            by_dataset = {d: s for d, s in by_dataset.items() if not is_dropped(d)}   # samples.DROPPED_DATASETS
             target = theory_sums.setdefault(sample, {})
             dup = set(target) & set(by_dataset)
             if dup:
