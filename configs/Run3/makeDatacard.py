@@ -18,7 +18,7 @@
 # Run 3 copy of Run2/makeDatacard.py: same categories, binning, options and nuisance structure. Differences:
 #   * b tagging: fixed-WP SFs (UParT, method 1a), sources bc/light x correlated/uncorrelated
 #   * no Xbb SF (none for GloParT yet), no L1 prefiring, no pileup jet ID (PUPPI), no muon reco SF
-#   * VV not in the cards: negligible (vv_check.py, 2026-12-01: 0.026% of the background, at most 0.44% per
+#   * VV not in the cards: negligible (common/minor_process_check.py --process VV, 2026-12-01: 0.026% of the background, at most 0.44% per
 #     NN bin, from 9 MC events); still pickled (VV.pkl)
 #   * jet variations: found from the varied pickles (jet_systematics), pocket-coffea names
 #   * 13.6 TeV numbers that are not known yet are PLACEHOLDERS (Run 2 values), listed in
@@ -81,7 +81,7 @@ ARGMAX = False
 
 # Backgrounds in the card. Names must match the 'process' column / pickle file names.
 # Add 'QCD' only if a QCD pickle is produced (the pickling script does not export it yet).
-# VV left out: negligible (vv_check.py on the 2024 nominal pickles, 2026-12-01: 2.5 of 9,644 background events,
+# VV left out: negligible (common/minor_process_check.py --process VV on the 2024 nominal pickles, 2026-12-01: 2.5 of 9,644 background events,
 # 0.026% overall, at most 0.44% of the background in a NN bin and 1.6% in a (NN, mass) bin, from 9 MC events;
 # 10% of VV <= 0.04% of the background vs a background MC stat. uncertainty >= 0.6% per NN bin)
 BACKGROUNDS = ['TTBar', 'tt_B', 'SingleTop', 'ttX', 'VJets']

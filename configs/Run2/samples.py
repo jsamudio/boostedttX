@@ -53,7 +53,8 @@ TTBAR_VARIATIONS = ["hdampUP", "hdampDOWN", "TuneCP5up", "TuneCP5down"]
 TTBB_VARIATIONS = ["hdampUP", "hdampDOWN"]
 TTBAR_VARIATION_SAMPLES = ([f"{s}_{v}" for s in ["TTToHadronic", "TTToSemiLeptonic", "TTTo2L2Nu"] for v in TTBAR_VARIATIONS]
                            + [f"{s}_{v}" for s in ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu"] for v in TTBB_VARIATIONS])
-MINOR_SAMPLES = ["WJetsToLNu", "DYJetsToLL", "SingleTop", "ttX"]       # add "QCD" here if needed
+MINOR_SAMPLES = ["WJetsToLNu", "DYJetsToLL", "SingleTop", "ttX"]
+QCD_SAMPLES = ["QCD"]          # own group (as Run 3): not in the cards; negligibility check, common/minor_process_check.py
 EFT_SAMPLES = ["ttHSMEFT", "ttZSMEFT", "ttbbSMEFT"]
 DATA_SAMPLES = ["DATA_EGamma", "DATA_Muon"]
 # Trigger efficiencies (orthogonal method, ttbar e-mu): MC ttbar + one data primary dataset per pass
@@ -71,6 +72,7 @@ GROUPS = {
     "signal": {"samples": SIGNAL_SAMPLES},
     "bkg":    {"samples": TTBAR_SAMPLES},
     "minor":  {"samples": MINOR_SAMPLES},
+    "qcd":    {"samples": QCD_SAMPLES},
     "variations": {"samples": TTBAR_VARIATION_SAMPLES},
     "EFT":    {"samples": EFT_SAMPLES,
                "dump_dir": "/cms/data/store/user/jsamudio/eftchunks/{era}/"},

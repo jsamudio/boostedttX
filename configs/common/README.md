@@ -16,6 +16,7 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `run_notebook.py` | runs a notebook's code cells headless (no Jupyter): `--tags` (cell tags, e.g. TrigEff `ele` / `mu`), `--set KEY=VALUE` (notebook parameters) |
 | `nb_params.py` | `param("NAME", default)`: notebook parameter from the environment variable `NB_NAME`, else the default written in the notebook |
 | `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure; `--com` sets the lumi rounding (`LUMI_DIGITS`: 13 TeV 0.1 fb-1, 13.6 TeV whole fb-1) |
+| `minor_process_check.py` | is a process left out of the cards negligible? its yield vs the card background and the signal per datacard bin (default or two-step `--ttlf-cut` regions), from the pickles; run from `configs/Run2` or `configs/Run3` (`--process QCD`, `VV`) |
 | `sum_datacards.py` | sums per-year cards into one card + shape file (integrated Run 2 fit) |
 
 ## Analysis-note figures (`make_an_plots.py`)

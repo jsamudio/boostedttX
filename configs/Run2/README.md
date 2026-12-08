@@ -44,6 +44,10 @@ python run_pipeline.py inference -- --executor futures --test   # args after -- 
 ```
 (see below for running the inference as PBS jobs)
 
+QCD is its own group (`qcd`, HT 500-inf samples), not in the cards: run it with the other groups when its
+negligibility is to be checked (`python3 ../common/minor_process_check.py --process QCD --ttlf-cut 0.2`,
+after pickling with `--groups signal bkg minor qcd`).
+
 ## SPANet training inputs
 
 Everything that defines the training inputs is in `spanet_training.py`: samples and subsamples,
