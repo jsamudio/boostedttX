@@ -52,6 +52,22 @@ import numpy as np
 COMMON = os.path.dirname(os.path.abspath(__file__))
 SIGNALS = ['ttZ', 'ttH']
 DATA = 'data_obs'
+# Signals are filled per generator-level Z/H pT bin as in the datacards (makeDatacard.process_sig: genZHpt edges
+# 200, 300, 450 -> ttH0..ttH3, ttZ0..ttZ3), so that the process norms, PDF envelopes and lnN of each bin are those
+# of the cards; they are summed per signal for drawing.
+GEN_PT_EDGES = [200, 300, 450]
+SIGNAL_BINS = [f'{s}{i}' for s in SIGNALS for i in range(len(GEN_PT_EDGES) + 1)]
+
+
+def base_process(proc):
+    """'ttH2' -> 'ttH' (a signal gen-pT bin -> its signal); other processes unchanged."""
+    return proc[:-1] if proc[:-1] in SIGNALS and proc[-1].isdigit() else proc
+
+
+def _applies(procs, proc):
+    """Whether a nuisance with these processes ('ALL', or names: a signal name covers all its gen-pT bins)
+    applies to a filled process."""
+    return procs == 'ALL' or proc in procs or base_process(proc) in procs
 
 # ---------------------------------------------------------------- variables, pages, labels
 # One PDF page per entry (3 x 3 grid), the same in both runs
@@ -145,7 +161,8 @@ class Setup:
     cache_dir: str
     ratio_range: tuple
     blind: dict
-    mc_processes: list
+    mc_processes: list         # drawn: backgrounds, ttZ, ttH
+    fill_processes: list       # filled: backgrounds, ttZ0..3, ttH0..3
     groups: list
     eras: list                 # eras of all targets
     target_eras: dict          # target -> eras
@@ -249,6 +266,8 @@ def _lnn_nuisances(run, md):
     L += [('lep_phasespace', 'ALL', ('const', (md.LEPTON_PHASESPACE_UNC,))),
           ('tth_ggpdf', ['ttH'], ('const', th['tth_ggpdf'])), ('ttz_ggpdf', ['ttZ'], ('const', th['ttz_ggpdf'])),
           ('tth_qsc', ['ttH'], ('const', th['tth_qsc'])), ('ttz_qsc', ['ttZ'], ('const', th['ttz_qsc'])),
+          ('tth_ggpdf0', ['ttH0'], ('const', th['tth_ggpdf'])), ('ttz_ggpdf0', ['ttZ0'], ('const', th['ttz_ggpdf'])),
+          ('tth_qsc0', ['ttH0'], ('const', th['tth_qsc'])), ('ttz_qsc0', ['ttZ0'], ('const', th['ttz_qsc'])),
           ('ggpdf', ['TTBar', 'tt_B'], ('const', th['ggpdf'])), ('tt_qsc', ['TTBar', 'tt_B'], ('const', th['tt_qsc'])),
           ('st_qsc', ['SingleTop'], ('const', th['st_qsc'])), ('qgpdf', ['SingleTop'], ('const', th['qgpdf']))]
     L += [(f'{p.lower()}_xsec', [p], ('const', (v,) if not isinstance(v, tuple) else v))
@@ -301,7 +320,8 @@ def setup(run, coffea_dir='outputs/nominal', targets=None, xbb_wps=('none',), pl
                ttb_k_range=tuple(ttb_k_range) if ttb_k_range else None, include_pdf=include_pdf,
                n_workers=int(n_workers), use_cache=use_cache, cache_dir=cache_dir, ratio_range=tuple(ratio_range),
                blind=dict(blind if blind is not None else {'ZH_bbvLscore': 0.8}),
-               mc_processes=mc_processes, groups=groups,
+               mc_processes=mc_processes, fill_processes=[p for p in mc_processes if p not in SIGNALS] + SIGNAL_BINS,
+               groups=groups,
                eras=sorted({e for eras in target_eras.values() for e in eras}), target_eras=target_eras,
                lumi_fb=dict(ay.LUMI_FB), era_to_year=era_to_year, xbb_wp_dict=dict(ay.XBB_WP_DICT),
                shape_nuisances=_shape_nuisances(run, md), lnn=_lnn_nuisances(run, md), extra=mods)
@@ -448,14 +468,15 @@ def norm_factor(year, proc, column):
     try:
         return process_norms(year)[key][column]
     except KeyError:
-        raise KeyError(f"No process norm for {year}/{key}/{column}: rerun make_process_norms.py") from None
+        raise KeyError(f"No process norm for {year}/{key}/{column} in process_norms_{year}.json (it has "
+                       f"{sorted(process_norms(year))}): rerun make_process_norms.py if the key should be there") from None
 
 
 def _variation_weights(S, df, w, proc, year, H):
     """[(nuisance name, up weights, down weights)] of one process (the shape nuisances it has)."""
     out = []
     for n in S.shape_nuisances:
-        if n.procs != 'ALL' and proc not in n.procs:
+        if not _applies(n.procs, proc):
             continue
         cols = [n.up, n.down] + ([n.nominal] if n.nominal else [])
         if any(c not in df for c in cols):
@@ -480,7 +501,7 @@ def _variation_weights(S, df, w, proc, year, H):
 
 def _pdf_members(S, df, w, proc):
     """Member weights (members x events) of a process with PDF weights (signal, tt+jets), else None."""
-    if not S.include_pdf or proc not in SIGNALS + ['TTBar', 'tt_B']:
+    if not S.include_pdf or base_process(proc) not in SIGNALS + ['TTBar', 'tt_B']:
         return None
     cols = [c for c in S.extra['md'].pdf_vars if c in df and df[c].notna().any()]
     if not cols:
@@ -494,8 +515,14 @@ def _fill_mc(S, H, df):
     if era not in S.eras:
         return
     year = S.era_to_year[era]
-    procs = df['process'].replace(S.extra['o2p_mod'].RELABEL).to_numpy()
-    keep = np.isin(procs, S.mc_processes)
+    procs = df['process'].replace(S.extra['o2p_mod'].RELABEL).to_numpy().astype(object)
+    is_sig = np.isin(procs, SIGNALS)
+    if is_sig.any():                      # signal -> its generator-level Z/H pT bin, as the cards
+        if 'genZHpt' not in df:
+            raise KeyError(f"{df['dataset'].iloc[0]}: no genZHpt column (needed for the signal gen-pT bins)")
+        gen_bin = np.digitize(df['genZHpt'].to_numpy(dtype=float), GEN_PT_EDGES)
+        procs[is_sig] = [f'{p}{b}' for p, b in zip(procs[is_sig], gen_bin[is_sig])]
+    keep = np.isin(procs, S.fill_processes)
     if not keep.any():
         return
     cols = {c: df[c].to_numpy() for c in CUT_VARS if c in df}
@@ -532,8 +559,8 @@ def _fill_mc(S, H, df):
         for s, m_all in sels.items():
             m = m_all[pm]
             H.counts[(s, era, proc)] += [w[m].sum(), m.sum()]
-            if proc in SIGNAL_TRUTH_FLAG:
-                _signal_check(S, H, sub[m], w[m], s, era, proc, year)
+            if base_process(proc) in SIGNAL_TRUTH_FLAG:
+                _signal_check(S, H, sub[m], w[m], s, era, base_process(proc), year)
             for var, ix_all in idx.items():
                 ix = ix_all[pm]
                 ok = m & (ix >= 0)
@@ -752,12 +779,12 @@ def _stack(S, H, sel, target, var):
         d = H.entries.get((sel, era, var, DATA))
         if d is not None:
             data += d['nom']
-        for p in S.mc_processes:
+        for p in S.fill_processes:
             e = H.entries.get((sel, era, var, p))
             if e is None:
                 continue
             nom = e['nom']
-            nominal[p] += nom
+            nominal[base_process(p)] += nom
             stat2 += e['err2']
             for name, ud in e['var'].items():
                 shifts[name] += ud - nom
@@ -772,9 +799,9 @@ def _stack(S, H, sel, target, var):
                     shifts['alphas'] += np.stack([up * norm_factor(year, p, 'alphas_up') - nom,
                                                   dn * norm_factor(year, p, 'alphas_down') - nom])
             for name, procs, spec in S.lnn:
-                if procs != 'ALL' and p not in procs:
+                if not _applies(procs, p):
                     continue
-                k = _lnn_factors(S, spec, year, p)
+                k = _lnn_factors(S, spec, year, base_process(p))
                 if k is not None:
                     shifts[name] += np.stack([nom * (k[0] - 1), nom * (k[1] - 1)])
     syst2 = sum((np.max(np.abs(np.nan_to_num(s)), axis=0) ** 2 for s in shifts.values()), np.zeros(nb))
@@ -879,7 +906,7 @@ def plot_scores(S, H, target, sel):
     """SPANet_scores_<target>[_<channel>]_<Xbb tag>.pdf: the SPANet signal score, MC only unless scores_show_data."""
     var = S.score_var
     if not var or not any(H.entries.get((sel, e, var, p)) is not None for e in S.target_eras[target]
-                          for p in SIGNALS):
+                          for p in SIGNAL_BINS):
         raise RuntimeError(f"No SPANet score {var} in the outputs: inference run without the model, "
                            f"or no SPANET_MODEL")
     out = os.path.join(S.plot_dir, f"SPANet_scores_{output_tag(S, target, sel)}.pdf")
@@ -958,7 +985,8 @@ def report(S, H):
         for sel in S.xbb_wps:
             print(f"\n=== {target}, {xbb_tag(sel)}: yields (weighted / raw events)")
             for p in S.mc_processes + ([DATA] if S.show_data else []):
-                w = sum(H.counts.get((sel, e, p), np.zeros(2)) for e in eras)
+                w = sum((v for (s, e, q), v in H.counts.items() if s == sel and e in eras and base_process(q) == p),
+                        np.zeros(2))
                 print(f"  {p:<10} {w[0]:14.1f} {int(w[1]):12,d}")
             for proc in SIGNALS:
                 for which in ('selection', 'datacard'):
