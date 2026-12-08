@@ -2,7 +2,8 @@
 """
 ROC curves and normalized score shapes of a SPANet model on the analysis samples (Run 3).
 Run 3 copy of configs/Run2/plot_spanet_roc.py (keep the two in line): 13.6 TeV, the backgrounds of the
-Run 3 cards (makeDatacard.BACKGROUNDS: no VV, no QCD), all years together labelled Run 3.
+Run 3 cards (makeDatacard.BACKGROUNDS: no VV, no QCD), all years together labelled Run 3, the
+luminosity in whole fb-1 (2024: 110).
 
 Reads the analysis pickles (outputToPkl.py: PICKLE_DIR / <process>.pkl) and uses the discriminant
 disc_<model> = sig / (sig + ttbb + ttlf), the event weight of the datacards (getZhbbWeight) and,
@@ -150,7 +151,7 @@ def _label(ax, year, lumi=False, com=13.6):
     era = COMBINED_LABEL if year == COMBINED else year
     if lumi:
         fb = sum(v for k, v in LUMI_FB.items() if year == COMBINED or k.startswith(year))
-        hep.cms.label("Preliminary", data=False, rlabel=f"{fb:.1f} fb$^{{-1}}$ ({com:g} TeV)", ax=ax)
+        hep.cms.label("Preliminary", data=False, rlabel=f"{fb:.0f} fb$^{{-1}}$ ({com:g} TeV)", ax=ax)
     else:
         hep.cms.label("Preliminary", data=False, rlabel=f"{era} ({com:g} TeV)", ax=ax)
 

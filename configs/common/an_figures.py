@@ -47,7 +47,7 @@ AN_SETTINGS = {
         "era_label": "2024",
         "file_label": "2024",
         "com": 13.6,
-        "lumi_label": "109.8",
+        "lumi_label": "110",                      # whole fb-1 on every 2024 figure
         "coffea_dir": "outputs/nominal",
         "datamc_xbb": ["none", "LP"],             # no cut and the loose WP (analysis_years.XBB_WP_DICT, = training cut)
         "scores_xbb": "LP",

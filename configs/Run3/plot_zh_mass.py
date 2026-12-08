@@ -3,7 +3,7 @@
 Z/H-candidate mass distributions in the highest SPANet bins, per ZH-candidate pT channel: stacked
 backgrounds, ttZ and ttH (x10) as lines, MC statistical uncertainty hatched (all years summed).
 Run 3 copy of configs/Run2/plot_zh_mass.py (keep the two in line): 13.6 TeV, the Run 3 ttX samples in the
-legend, the luminosity to 0.1 fb-1; the backgrounds are those of the Run 3 cards (makeDatacard.BACKGROUNDS:
+legend, the luminosity in whole fb-1 (2024: 110); the backgrounds are those of the Run 3 cards (makeDatacard.BACKGROUNDS:
 VV and QCD are not in the cards and not drawn).
 
 The events pass the datacard selection (makeDatacard.cuts) and fall in a SPANet bin of the datacard
@@ -132,7 +132,7 @@ def score_label(edges, years, channel, selection):
 
 def plot(df, channel, selection, lumi, out, score_text, com=13.6):
     plt.style.use(hep.style.CMS)
-    fig, ax = plt.subplots(figsize=(11, 8))     # Run 2: 10 wide; "109.8 fb-1 (13.6 TeV)" needs the room
+    fig, ax = plt.subplots(figsize=(10, 8))
     stack, labels, colors = [], [], []
     total, total_w2 = np.zeros(len(MASS_BINS) - 1), np.zeros(len(MASS_BINS) - 1)
     for _, procs, label, color in BACKGROUNDS:
@@ -164,7 +164,7 @@ def plot(df, channel, selection, lumi, out, score_text, com=13.6):
     ax.set_xlabel(r"$m_{reg}^{Z/H\ cand.}$ [GeV]")
     ax.set_ylabel(f"Events / {MASS_BINS[1] - MASS_BINS[0]:g} GeV")
     ax.legend(ncol=1, fontsize="x-small", loc="upper right")
-    hep.cms.label("Preliminary", data=False, lumi=round(lumi, 1), com=com, ax=ax)
+    hep.cms.label("Preliminary", data=False, lumi=round(lumi), com=com, ax=ax)
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     fig.savefig(out, bbox_inches="tight")
     fig.savefig(os.path.splitext(out)[0] + ".png", bbox_inches="tight", dpi=150)

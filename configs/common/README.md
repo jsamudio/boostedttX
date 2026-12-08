@@ -15,7 +15,7 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `make_an_plots.py` | makes the AN figures from the registry into one tree with the AN's `figures/` layout, plus `MANIFEST.md` (command, inputs, model, git commit per file); see "Analysis-note figures" below |
 | `run_notebook.py` | runs a notebook's code cells headless (no Jupyter): `--tags` (cell tags, e.g. TrigEff `ele` / `mu`), `--set KEY=VALUE` (notebook parameters) |
 | `nb_params.py` | `param("NAME", default)`: notebook parameter from the environment variable `NB_NAME`, else the default written in the notebook |
-| `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure |
+| `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure; `--com` picks the run's ttX legend and lumi rounding (`RUN_STYLE`: 13 TeV 0.1 fb-1, 13.6 TeV whole fb-1) |
 | `sum_datacards.py` | sums per-year cards into one card + shape file (integrated Run 2 fit) |
 
 ## Analysis-note figures (`make_an_plots.py`)

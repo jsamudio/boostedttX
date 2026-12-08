@@ -10,7 +10,8 @@ makeDatacard.py (Run 2, and Run 3 once it has datacards in the same format).
         --edges nn_edges_disc_<model>.json -o plots/templates
 
 The luminosity label is taken per card from analysis_years.py of the directory the script is run
-from (the year in the card name); --lumi overrides it.
+from (the year in the card name); --lumi overrides it. --com picks the run: the ttX legend and the
+label rounding (Run 2, 13 TeV: 0.1 fb-1; Run 3, 13.6 TeV: whole fb-1, 2024 = 110) follow RUN_STYLE.
 
 --merge draws all the cards in ONE figure, side by side in the given order (e.g. the signal-enriched
 and the tt+LF/C-enriched region cards of the two-step categorization), each under its --region-labels
@@ -43,13 +44,17 @@ import uproot
 GROUPS = [
     ("ttH",       r"^ttH\d*$",         r"$t\bar{t}H$",                         "#e600e6"),
     ("ttZ",       r"^ttZ\d*$",         r"$t\bar{t}Z$",                         "#1f3a93"),
-    ("ttX",       r"^ttX$",            r"$t\bar{t}t\bar{t}$, $t\bar{t}\gamma$, $t\bar{t}W$", "#b2182b"),
+    ("ttX",       r"^ttX$",            None,                                   "#b2182b"),   # label: RUN_STYLE
     ("VJets",     r"^VJets$",          "V+jets",                               "#66ccee"),
     ("SingleTop", r"^SingleTop$",      "single top",                           "#8c564b"),
     ("tt_B",      r"^tt_B$",           r"$t\bar{t}+b\bar{b}$",                 "#4daf4a"),
     ("TTBar",     r"^TTBar$",          r"$t\bar{t}$+LF, $t\bar{t}+c\bar{c}$", "#ff9933"),
     #("QCD",       r"^QCD$",            "QCD",                                  "#999999"),
 ]
+# per centre-of-mass energy (Run 2: 13, Run 3: 13.6 TeV): the ttX legend (samples in the cards' ttX)
+# and the digits of the luminosity label (Run 3 in whole fb-1, e.g. 2024 = 110)
+RUN_STYLE = {13:   (r"$t\bar{t}t\bar{t}$, $t\bar{t}\gamma$, $t\bar{t}W$", 1),
+             13.6: (r"$t\bar{t}W$, $t\bar{t}t\bar{t}$, tHW, tHq, tZq", 0)}
 # Run 2 channels (makeDatacard.pt_bins = [0, 200, 300, 450])
 CHANNEL_LABELS = {"Zhpt1": r"$200 < p_{T}^{Z/H\ cand.} < 300$",
                   "Zhpt2": r"$300 < p_{T}^{Z/H\ cand.} < 450$",
@@ -177,7 +182,8 @@ def plot(segments, out, lumi, stat_only, com):
     total, unc = np.concatenate(total), np.concatenate(unc)
     x = np.arange(len(total) + 1)
 
-    group_style = {g: (label, color) for g, _, label, color in GROUPS}
+    ttx_label, lumi_digits = RUN_STYLE.get(com, ("ttX", 1))
+    group_style = {g: (label or ttx_label, color) for g, _, label, color in GROUPS}
     group_style["other"] = ("other", "#cccccc")
     order = list(stacks)
     hep.histplot([np.concatenate(stacks[g]) for g in order], x, stack=True, histtype="fill",
@@ -226,8 +232,9 @@ def plot(segments, out, lumi, stat_only, com):
     ax.set_xlim(0, len(total))
     ax.legend(ncol=1, fontsize="x-small", loc="upper left", bbox_to_anchor=(1.01, 1.0), frameon=False)
     com = int(com) if float(com).is_integer() else com          # "13 TeV", not "13.0 TeV"
-    if lumi is not None and float(lumi).is_integer():
-        lumi = int(lumi)                                         # "138 fb-1", not "138.0"
+    if lumi is not None:
+        lumi = round(float(lumi), lumi_digits)
+        lumi = int(lumi) if lumi.is_integer() else lumi          # "138 fb-1", not "138.0"
     hep.cms.label("Preliminary", data=False, lumi=lumi, com=com, ax=ax)
 
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
