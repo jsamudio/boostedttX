@@ -182,7 +182,7 @@ calibrator sequence.
   columns), then drops the events failing `btag_mask` before the expensive part
   (ZH candidate variables, control variables, SPANet). `btag_norm.py` reads these sums;
   older outputs with a `btag_calib` column category still work.
-* For AK4 JES shape variations (e.g. `AK4PFchs_JES_AbsoluteStatUp`) `btag_sf` is the JES-varied BTV
+* For JES shape variations that shift the AK4 jets (e.g. `AK4AK8_JES_AbsoluteStatUp`) `btag_sf` is the JES-varied BTV
   shape SF (AK8-only variations keep the central SF) (`up_jes*`/`down_jes*`, c jets keep the central SF), and `btag_norm.py` derives the
   normalization separately for every shape variation (`shape_variations` in the JSON).
 * Nominal MC weight (`outvars.nominal_weight_factors`) includes `l1prefire_sf` (UL NanoAOD

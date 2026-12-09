@@ -158,12 +158,15 @@ def jet_variation_sides(tag):
 
 def jet_nuisance(tag, year):
     """Nuisance name of a jet variation (pocket-coffea name in the pickles). JES: correlated across
-    years; JER, JMS, JMR: per year. AK4 and AK8 jets are separate variations, hence separate
-    nuisances (as Run 2 since 2026-12-01)."""
+    years, AK4 and AK8 jets shifted together (AK4AK8_JES_<source> -> jes_<source>, as Run 2; JME);
+    JER, JMS, JMR: per year, JER separately for AK4 and AK8."""
     if tag in ('JMS', 'JMR'):
         return f'{tag.lower()}_{year}'
     if tag == 'unclust_En':                   # PUPPI MET unclustered energy (METUnclust run), per year as Run 2
         return f'met_unclust_{year}'
+    m = re.match(r'AK4AK8_JES_?(\w*)$', tag)
+    if m:
+        return f'jes_{m.group(1)}'
     m = re.match(r'(AK[48])\w*?_(JES|JER)_?(\w*)$', tag)
     if m is None:
         return f'{tag.lower()}_{year}'

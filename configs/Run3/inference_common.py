@@ -109,6 +109,12 @@ PARAMETER_FILES = ["object_preselection", "lepton_scale_factors", "jets_calibrat
 
 # Jet types whose JES/JER variations are run (AK4CorrT1METJetPuppi follows AK4PFPuppi for the MET)
 VARIED_JET_TYPES = ["AK4PFPuppi", "AK8PFPuppi"]
+# For JES: one variation shifts all of these together (pocket-coffea merge_collections_for_variations),
+# named AK4AK8_JES_<source>Up/Down (JME: AK4 and AK8 JES fully correlated within a year, the same
+# scheme applied to both jet types simultaneously), as Run 2. JER keeps the default merging (AK4 with
+# the type-1 MET jets): AK4 and AK8 JER varied separately.
+JES_MERGED_NAME = "AK4AK8"
+JES_MERGED_JET_TYPES = ["AK4PFPuppi", "AK4CorrT1METJetPuppi", "AK8PFPuppi"]
 
 # Trigger SFs per era: derived files (TrigEff.ipynb: EleTrigSF / MuTrigSF, path relative to this
 # directory or absolute), "pog" (MUO reference SF, muons only) or None (= 1).
@@ -263,6 +269,9 @@ def load_parameters(eras):
                              f"{sorted(available_jet_variations(parameters, era))}")
     parameters.jets_calibration.variations = {
         jet_type: {era: list(jet_variations) for era in ERAS} for jet_type in VARIED_JET_TYPES}
+    if any(v.startswith("JES") for v in jet_variations):     # AK4 and AK8 shifted together
+        parameters.jets_calibration.merge_collections_for_variations = {
+            era: {JES_MERGED_NAME: JES_MERGED_JET_TYPES} for era in ERAS}
     print(f"--> Shape calibrator: {shape_calibrator}, jet variations: {jet_variations or 'nominal only'}")
     return parameters, [shape_calibrator]
 

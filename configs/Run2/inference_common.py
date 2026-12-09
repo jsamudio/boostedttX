@@ -11,9 +11,8 @@ Environment overrides (no need to edit any file for these):
     PC_ERAS=2017,2018            eras to process (default: DEFAULT_ERAS below)
     PC_SAMPLES=ttHTobb,TTZToBB   only these samples of the group (quick tests)
     PC_JEC_VARIATION=...         shape variation to run on top of nominal (default: nominal only):
-                                   JES_...       one JES source (analysis_years.jes_run_tags), AK4 (+ type-1 MET
-                                                 jets) and AK8 varied separately in the same run ->
-                                                 AK4PFchs_JES_<source>Up/Down, AK8PFPuppi_JES_<source>Up/Down
+                                   JES_...       one JES source (analysis_years.jes_run_tags), AK4 + AK8
+                                                 + type-1 MET jets shifted together -> AK4AK8_JES_<source>Up/Down
                                                  e.g. JES_Regrouped_FlavorQCD, JES_Regrouped_HF_year (per-year
                                                  group, the year of each era), JES_AbsoluteStat (full set)
                                                  JES_FlavorPure<F>: AK4 jets of that flavour only; JES_FlavorQCD_AK8: AK8 only
@@ -97,9 +96,12 @@ PARAMETER_FILES = ["object_preselection", "skim_params", "lepton_scale_factors",
 
 # Jet types whose JES/JER variations are run (AK4CorrT1METJetchs follows AK4PFchs for the type-1 MET)
 VARIED_JET_TYPES = ["AK4PFchs", "AK8PFPuppi"]
-# JES and JER: AK4 and AK8 jets are varied separately (separate nuisances, as in Run 3), with
-# pocket-coffea's default merge_collections_for_variations (AK4PFchs with the type-1 MET jets
-# AK4CorrT1METJetchs). Until 2026-12-01 JES shifted AK4 + AK8 together (variation AK4AK8_JES_<source>).
+# For JES: one variation shifts all of these together (pocket-coffea merge_collections_for_variations),
+# named AK4AK8_JES_<source>Up/Down. JME: AK4 and AK8 JES fully correlated within a year, the same scheme
+# applied to both jet types simultaneously. (Separate AK4 / AK8 variations 2026-12-01 to 2026-12-09.)
+# JER keeps the default merging (AK4PFchs with the type-1 MET jets): AK4 and AK8 JER varied separately.
+JES_MERGED_NAME = "AK4AK8"
+JES_MERGED_JET_TYPES = ["AK4PFchs", "AK4CorrT1METJetchs", "AK8PFPuppi"]
 
 # Kept for reference / parity with the old configs: the pocket-coffea runner takes its run options
 # from the command line or a --custom-run-options YAML, not from this dictionary.
@@ -160,6 +162,9 @@ def shape_variation_settings(parameters, eras, variation):
         jet_types = jes_jet_types(variation)
         for era in eras:
             check_jes_source(parameters, era, jes_source(variation, era), jet_types)
+        if len(jet_types) > 1:          # AK4 and AK8 shifted together
+            parameters.jets_calibration.merge_collections_for_variations = {
+                era: {JES_MERGED_NAME: JES_MERGED_JET_TYPES} for era in ERAS}
         jes = {era: [f"JES_{jes_source(variation, era)}"] for era in ERAS}
         return "jet_calibration", {jet_type: (jes if jet_type in jet_types else no_jet_variations[jet_type])
                                    for jet_type in VARIED_JET_TYPES}

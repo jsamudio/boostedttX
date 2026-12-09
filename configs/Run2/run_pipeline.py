@@ -37,8 +37,8 @@ Examples:
     python run_pipeline.py btagnorm pickle datacard --jec-variations JES_ALL JER JMSJMR METUnclust
 
 Shape variations (--jec-variations, one inference run each, see inference_common.py):
-    JES_...        one JES source (analysis_years.jes_run_tags): AK4 and AK8 jets varied separately
-                   in the same run, except the pure-flavour sources (AK4 only) and FlavorQCD_AK8 (AK8 only)
+    JES_...        one JES source (analysis_years.jes_run_tags): AK4 + AK8 jets shifted together,
+                   except the pure-flavour sources (AK4 only) and FlavorQCD_AK8 (AK8 only)
     JES_ALL        all JES sources of analysis_years.JES_SCHEME (full + flavour split: 31 runs)
     JER            AK4 JER in 6 (|eta|, pT) regions and AK8 JER, all in one run
     JMSJMR         AK8 jet mass scale and resolution (one run)
