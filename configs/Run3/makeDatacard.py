@@ -133,11 +133,16 @@ VJETS_PDF_UNC   = 1.007
 
 # Years, pickle paths, Xbb working points and luminosity uncertainties: see analysis_years.py
 
-# Jet energy / mass shape uncertainties, from separately processed samples
-# (run_pipeline.py --jec-variations ... -> pickles <process>_<variation>Up/Down.pkl).
+# Jet energy / mass, MET unclustered-energy and electron scale / smearing shape uncertainties, from
+# separately processed samples (run_pipeline.py --jec-variations ... -> pickles <process>_<variation>Up/Down.pkl).
+# Every variation with pickles enters (jet_systematics), e.g. --jec-variations EleScaleSmear alone gives the
+# electron nuisances ele_scale_<year> and ele_smear_<year> (ELECTRON_VARIATIONS).
 USE_JET_VARIATIONS = False
 # Processes the jet variations are applied to (as before); the others keep the nominal template
 JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
+# Electron energy scale (data correction, MC variation) and smearing (MC) of the EGM Et-dependent corrections
+# (EleScaleSmear run, ../common/electron_ss_calibrator.py): pickle tag -> nuisance prefix, one nuisance per year
+ELECTRON_VARIATIONS = {'ele_scale': 'ele_scale', 'ele_smear': 'ele_smear'}
 # One-sided jet variations: only the Up pickles are read. JMR: Gaussian smearing, which cannot narrow the
 # resolution (JMAR, ../common/fatjet_mass_variations.py); a JMRDown pickle of an older production (hybrid
 # smearing) is ignored. Down template (card level only, no reprocessing to switch):
@@ -159,7 +164,10 @@ def jet_variation_sides(tag):
 def jet_nuisance(tag, year):
     """Nuisance name of a jet variation (pocket-coffea name in the pickles). JES: correlated across
     years, AK4 and AK8 jets shifted together (AK4AK8_JES_<source> -> jes_<source>, as Run 2; JME);
-    JER, JMS, JMR: per year, JER separately for AK4 and AK8."""
+    JER, JMS, JMR: per year, JER separately for AK4 and AK8. MET unclustered energy and electron scale /
+    smearing: per year."""
+    if tag in ELECTRON_VARIATIONS:            # electron scale / smearing (EleScaleSmear run)
+        return f'{ELECTRON_VARIATIONS[tag]}_{year}'
     if tag in ('JMS', 'JMR'):
         return f'{tag.lower()}_{year}'
     if tag == 'unclust_En':                   # PUPPI MET unclustered energy (METUnclust run), per year as Run 2
