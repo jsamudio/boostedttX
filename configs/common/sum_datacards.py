@@ -230,10 +230,17 @@ def write(cards, paths, out):
     def add(name, values, variances, edges):
         hists[name] = to_hist(values, variances, edges)
 
-    # nominal and data
+    # nominal and data. A process with no summed yield in a channel (no events in any year, e.g. QCD in a CR
+    # channel) is dropped from that channel: combine refuses shape nuisances on a zero norm ("Null norm").
+    dropped = set()
     for c, (b, p, _) in enumerate(columns):
         parts = [tpl.nominal(p, b) for tpl in templates]
-        add(f"{b}_{p}", sum(x[0] for x in parts), sum(x[1] for x in parts), parts[0][2])
+        values = sum(x[0] for x in parts)
+        if np.sum(values) <= 0:
+            dropped.add(c)
+            print(f"[WARNING] {b}/{p}: summed yield {np.sum(values):.3g} -> process dropped from this channel")
+            continue
+        add(f"{b}_{p}", values, sum(x[1] for x in parts), parts[0][2])
     for b in channels:
         parts = [tpl.get("data_obs", b) for tpl in templates]
         if all(x is not None for x in parts):
@@ -248,10 +255,12 @@ def write(cards, paths, out):
             raise SystemExit(f"Nuisance '{name}' has different types in the cards: {kinds}")
         kind = kinds.pop()
         if kind == "lnN":
-            values = summed_lnn(name, cards, paths, yields)
+            values = [v for c, v in enumerate(summed_lnn(name, cards, paths, yields)) if c not in dropped]
         else:
             values = []
             for c, (b, p, _) in enumerate(columns):
+                if c in dropped:
+                    continue
                 summed = summed_shape(name, cards, templates, b, p, c)
                 if summed is None:
                     values.append("-")
@@ -267,6 +276,8 @@ def write(cards, paths, out):
     with uproot.recreate(out + ".root") as f:
         for name, h in hists.items():
             f[name] = h
+    columns = [x for c, x in enumerate(columns) if c not in dropped]
+    removed = set(names) - {n for n, _, _ in nuisance_lines}     # only on dropped columns: out of the groups too
 
     w = max(len(x) for x in [b for b, _, _ in columns] + [p for _, p, _ in columns]
             + [v for _, _, vals in nuisance_lines for v in vals]) + 2
@@ -290,7 +301,7 @@ def write(cards, paths, out):
     for card in cards:
         for g, members in card["groups"].items():
             groups.setdefault(g, [])
-            groups[g] += [m for m in members if m not in groups[g]]
+            groups[g] += [m for m in members if m not in groups[g] and m not in removed]
     lines += [f"{g} group = {' '.join(m)}" for g, m in groups.items()]
     with open(out + ".txt", "w") as f:
         f.write("\n".join(lines) + "\n")
