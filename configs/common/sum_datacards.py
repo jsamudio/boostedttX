@@ -97,7 +97,7 @@ def shape_pattern(card, process, channel, systematic=False):
 class Templates:
     """Histogram access for one card (files opened once)."""
     def __init__(self, card):
-        self.card, self.files = card, {}
+        self.card, self.files, self.cache = card, {}, {}
         self.empty = set()          # (process, channel) without a histogram in this card: zeros
 
     def nominal(self, process, channel):
@@ -127,11 +127,18 @@ class Templates:
         path, name = shape_pattern(self.card, process, channel, systematic is not None)
         if systematic is not None:
             name = name.replace("$SYSTEMATIC", systematic)
-        f = self.files.setdefault(path, uproot.open(path))
-        if name not in f:
-            return None
-        h = f[name]
-        return h.values(), h.variances(), h.axis().edges()
+        if (path, name) in self.cache:          # nominals are asked for once per nuisance
+            return self.cache[(path, name)]
+        if path not in self.files:              # open once (setdefault would reopen and re-read the keys every call)
+            f = uproot.open(path)
+            self.files[path] = (f, set(f.keys(cycle=False)))
+        f, keys = self.files[path]
+        out = None
+        if name in keys:
+            h = f[name]
+            out = h.values(), h.variances(), h.axis().edges()
+        self.cache[(path, name)] = out
+        return out
 
 
 def lnn(value):
