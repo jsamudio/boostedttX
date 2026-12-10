@@ -34,6 +34,15 @@ histograms are cached (<run dir>/datamc_cache/<run>.pkl) and reused while no inp
     datamc.report(S, H)
     datamc.plot_datamc(S, H, "Run2", "LP")       # Data_MC_WeightSys_Run2_XbbLP.pdf
     datamc.plot_scores(S, H, "Run2", "LP")       # SPANet_scores_Run2_XbbLP.pdf (MC only while blind)
+
+Fail region (reviewer request, App. C): the selection 'fail<WP>' (e.g. 'failLP') is the baseline with the Z/H
+candidate below the working point. The candidate is the good AK8 jet with the highest XbbVsQCD score, so this
+is "no good AK8 jet passes the WP". Pass ('LP') and fail ('failLP') split the 'none' selection exactly
+(pass >= WP as the datacards, fail < WP). The fail region of the fit WP (FIT_WP, loose) is orthogonal to the
+fit and is not blinded. With both 'LP' and 'failLP' in xbb_wps:
+    datamc.plot_datamc(S, H, "Run2", "failLP")   # Data_MC_WeightSys_Run2_XbbFailLP.pdf (data vs MC in the fail region)
+    datamc.plot_passfail(S, H, "Run2", "LP")     # PassFail_Run2_XbbLP.pdf: tt+bb and tt+LF/C shapes, pass vs fail
+and report() prints the process composition of the pass and fail selections.
 """
 import collections
 import hashlib
@@ -78,6 +87,10 @@ PAGES = [
      'ZH_bbvLscore'],
 ]
 EXTRA_VARS = ['nPVGood']                       # pileup plot only
+# Pass / fail comparison (plot_passfail): shapes of these processes in these variables (one 3 x 3 page)
+PASSFAIL_PROCS = ['tt_B', 'TTBar']
+PASSFAIL_VARS = ['ZH_M', 'ZH_pt', 'fatjet1_mass', 'fatjet1_pt', 'n_ak4', 'n_bjet', 'jet1_btag', 'bjet1_btag',
+                 'MET_pt']
 CUT_VARS = ['ZH_bbvLscore', 'ZH_M', 'ZH_pt', 'n_b_outZH', 'n_ak4jets', 'MET_pt', 'ele_pt', 'muon_pt']
 BINNING = {
     'nPV': (40, 0, 80), 'nPVGood': (40, 0, 80),
@@ -308,10 +321,13 @@ def setup(run, coffea_dir='outputs/nominal', targets=None, xbb_wps=('none',), pl
             raise ValueError(f"Unknown target '{t}': a year of {years}, an era of {list(ay.LUMI_FB)} or '{run}'")
         target_eras[t] = eras
     for wp in xbb_wps:
-        if wp not in ('none', None) and not _is_number(wp):
+        cut = fail_of(wp) if fail_of(wp) is not None else wp
+        if cut in ('', 'none'):
+            raise ValueError(f"Xbb selection '{wp}': a fail selection needs a working point or cut (e.g. failLP)")
+        if cut not in ('none', None) and not _is_number(cut):
             for e in {e for eras in target_eras.values() for e in eras}:
-                if wp not in ay.XBB_WP_DICT.get(e, {}):
-                    raise ValueError(f"No Xbb working point {wp} for {e} (analysis_years.XBB_WP_DICT)")
+                if cut not in ay.XBB_WP_DICT.get(e, {}):
+                    raise ValueError(f"No Xbb working point {cut} for {e} (analysis_years.XBB_WP_DICT)")
     mc_processes = list(md.BACKGROUNDS) + [p for p in include if p not in md.BACKGROUNDS] + SIGNALS
     groups = ['signal', 'bkg', 'minor'] + (['data'] if show_data else []) + (['qcd'] if 'QCD' in include else [])
     _S = Setup(run=run, coffea_dir=coffea_dir, targets=targets, xbb_wps=['none' if w in (None, 'none') else str(w)
@@ -355,8 +371,21 @@ def _is_number(x):
         return False
 
 
+FAIL_PREFIX = 'fail'
+FIT_WP = 'LP'          # Xbb working point of the fit selection: its fail region is orthogonal to the fit (not blinded)
+
+
+def fail_of(sel):
+    """Working point of a fail selection ('failLP' -> 'LP'), None for the other selections."""
+    return sel[len(FAIL_PREFIX):] if isinstance(sel, str) and sel.startswith(FAIL_PREFIX) else None
+
+
 def xbb_tag(wp):
-    return 'NoXbb' if wp in (None, 'none') else f'Xbb{wp}'.replace('.', 'p')
+    """File tag of an Xbb selection: NoXbb, XbbLP, Xbb0p5, XbbFailLP."""
+    if wp in (None, 'none'):
+        return 'NoXbb'
+    fail = fail_of(wp)
+    return (f'XbbFail{fail}' if fail is not None else f'Xbb{wp}').replace('.', 'p')
 
 
 # ---------------------------------------------------------------- histograms
@@ -442,9 +471,12 @@ def _selections(S, cols, era):
     for wp in S.xbb_wps:
         if wp == 'none':
             out[wp] = base
-        else:
-            thr = float(wp) if _is_number(wp) else S.xbb_wp_dict[era][wp]
-            out[wp] = base & (cols['ZH_bbvLscore'] > thr)
+            continue
+        fail = fail_of(wp)
+        cut = fail if fail is not None else wp
+        thr = float(cut) if _is_number(cut) else S.xbb_wp_dict[era][cut]
+        # pass >= WP as the datacards (makeDatacard.cuts); fail < WP: the complement within the baseline
+        out[wp] = base & ((cols['ZH_bbvLscore'] < thr) if fail is not None else (cols['ZH_bbvLscore'] >= thr))
     return out
 
 
@@ -830,7 +862,7 @@ def _draw(S, H, ax, rax, sel, target, var, show_data):
     ax.stairs(total + err, edges, baseline=np.clip(total - err, 0, None), fill=True, hatch='////',
               edgecolor='red', facecolor='none', linewidth=0, label=r'Stat $\oplus$ syst. unc.')
     data = data.astype(float)
-    if var in S.blind:
+    if var in S.blind and fail_of(sel) != FIT_WP:     # the fail region of the fit WP is not in the fit
         data[centers > S.blind[var]] = np.nan
     has_data = show_data and np.nansum(data) > 0
     if has_data:
@@ -913,6 +945,113 @@ def plot_scores(S, H, target, sel):
     return _pages_pdf(S, H, [[var]], sel, target, out, S.scores_show_data)
 
 
+def _process_hist(S, H, sel, target, var, proc):
+    """Nominal and stat^2 of one drawn process (signals: the sum of their gen-pT bins) in one selection."""
+    nb = len(edges_of(var)) - 1
+    nom, err2 = np.zeros(nb), np.zeros(nb)
+    for era in S.target_eras[target]:
+        for p in S.fill_processes:
+            if base_process(p) != proc:
+                continue
+            e = H.entries.get((sel, era, var, p))
+            if e is not None:
+                nom += e['nom']
+                err2 += e['err2']
+    return nom, err2
+
+
+def passfail_yields(S, H, target, wp=FIT_WP):
+    """{process: (pass, fail)} weighted MC yields (data: fail only, the pass selection is blind)."""
+    fail = f'{FAIL_PREFIX}{wp}'
+    if wp not in S.xbb_wps or fail not in S.xbb_wps:
+        raise ValueError(f"Pass / fail needs both '{wp}' and '{fail}' in xbb_wps (have {S.xbb_wps})")
+    eras = S.target_eras[target]
+    out = {}
+    for p in S.mc_processes + ([DATA] if S.show_data else []):
+        y = [sum(v[0] for (s, e, q), v in H.counts.items() if s == sel and e in eras and base_process(q) == p)
+             for sel in (wp, fail)]
+        out[p] = (np.nan if p == DATA else y[0], y[1])
+    return out
+
+
+def print_passfail(S, H, target, wp=FIT_WP):
+    """Process composition of the pass (Xbb >= wp) and fail (< wp) selections."""
+    y = passfail_yields(S, H, target, wp)
+    mc = [p for p in S.mc_processes if p in y]
+    tot_p, tot_f = sum(y[p][0] for p in mc), sum(y[p][1] for p in mc)
+    print(f"\n=== {target}: pass ({xbb_tag(wp)}) / fail ({xbb_tag(FAIL_PREFIX + wp)}) composition")
+    print(f"  {'process':<10} {'pass':>12} {'fail':>12} {'pass/(p+f)':>11} {'frac pass':>10} {'frac fail':>10}")
+    for p in mc:
+        ps, fl = y[p]
+        eff = ps / (ps + fl) if ps + fl else np.nan
+        print(f"  {p:<10} {ps:12.1f} {fl:12.1f} {eff:11.3f} {ps / tot_p if tot_p else np.nan:10.3f} "
+              f"{fl / tot_f if tot_f else np.nan:10.3f}")
+    print(f"  {'total MC':<10} {tot_p:12.1f} {tot_f:12.1f} {tot_p / (tot_p + tot_f) if tot_p + tot_f else np.nan:11.3f}")
+    if DATA in y:
+        print(f"  {'data':<10} {'(blind)':>12} {y[DATA][1]:12.0f}   data/MC fail {y[DATA][1] / tot_f if tot_f else np.nan:.3f}")
+    return y
+
+
+def plot_passfail(S, H, target, wp=FIT_WP, procs=None, variables=None):
+    """PassFail_<target>[_<channel>]_<Xbb tag>.pdf: shapes (unit area) of tt+bb and tt+LF/C (PASSFAIL_PROCS) in
+    the pass (Xbb >= wp) and fail (< wp) selections, with the pass / fail shape ratio (MC stat. unc.)."""
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    import mplhep as hep
+    from matplotlib.backends.backend_pdf import PdfPages
+    hep.style.use(hep.style.CMS)
+    fail = f'{FAIL_PREFIX}{wp}'
+    y = passfail_yields(S, H, target, wp)         # checks that both selections are filled
+    procs = [p for p in (procs or PASSFAIL_PROCS) if p in S.mc_processes]
+    variables = [v for v in (variables or PASSFAIL_VARS) if v in S.hist_vars()]
+    out = os.path.join(S.plot_dir, f"PassFail_{output_tag(S, target, wp)}.pdf")
+    with PdfPages(out) as pdf:
+        ncol = 3
+        nrow = int(np.ceil(len(variables) / ncol))
+        fig = plt.figure(figsize=(8 * ncol, 8 * nrow))
+        grid = fig.add_gridspec(nrow, ncol, wspace=0.3, hspace=0.3)
+        for k, var in enumerate(variables):
+            edges = edges_of(var)
+            centers = 0.5 * (edges[1:] + edges[:-1])
+            inner = grid[k // ncol, k % ncol].subgridspec(2, 1, height_ratios=[3, 1], hspace=0.0)
+            ax = fig.add_subplot(inner[0])
+            rax = fig.add_subplot(inner[1], sharex=ax)
+            ax.tick_params(labelbottom=False)
+            top = 0
+            for p in procs:
+                shapes = {}
+                for sel, style, name in ((wp, '-', 'pass'), (fail, '--', 'fail')):
+                    nom, err2 = _process_hist(S, H, sel, target, var, p)
+                    tot = nom.sum()
+                    if tot <= 0:
+                        continue
+                    shapes[name] = (nom / tot, np.sqrt(err2) / tot)
+                    ax.stairs(nom / tot, edges, color=COLORS.get(p, 'black'), linestyle=style, linewidth=2,
+                              label=f"{PROCESS_LABELS.get(p, p)} {name} ({y[p][0 if name == 'pass' else 1]:.1f})")
+                    top = max(top, (nom / tot).max())
+                if len(shapes) == 2:
+                    (sp, ep), (sf, ef) = shapes['pass'], shapes['fail']
+                    with np.errstate(divide='ignore', invalid='ignore'):
+                        r = np.where(sf > 0, sp / sf, np.nan)
+                        re = r * np.sqrt(np.where(sp > 0, (ep / sp) ** 2, 0) + np.where(sf > 0, (ef / sf) ** 2, 0))
+                    ok = np.isfinite(r)
+                    rax.errorbar(centers[ok], r[ok], yerr=re[ok], fmt='o', markersize=3, color=COLORS.get(p, 'black'))
+            rax.axhline(1, color='black', linestyle='--', linewidth=1)
+            rax.set_ylim(0, 2)
+            rax.set_ylabel('Pass / fail')
+            rax.set_xlabel(axis_label(var, S.run))
+            rax.set_xlim(edges[0], edges[-1])
+            ax.set_ylabel('Fraction of events')
+            ax.set_ylim(0, 1.5 * top if top > 0 else 1)
+            ax.legend(loc='upper right', fontsize=9)
+            hep.cms.label('Preliminary', data=False, lumi=lumi_label(S, target), com=COM[S.run], ax=ax, fontsize=12)
+        pdf.savefig(fig, bbox_inches='tight')
+        plt.close(fig)
+    print(f"Saved {out}")
+    return out
+
+
 def plot_pileup(S, H, target, sel='none'):
     """Pileup variation (pu_<year>) of the total MC for nPV / nPVGood."""
     import matplotlib
@@ -957,11 +1096,14 @@ def _plot_task(task):
         return plot_datamc(_S, _H, target, sel)
     if kind == 'scores':
         return plot_scores(_S, _H, target, sel)
+    if kind == 'passfail':
+        return plot_passfail(_S, _H, target, sel)
     return plot_pileup(_S, _H, target, sel)
 
 
 def plot_all(S, H, plots=('datamc', 'scores'), scores_xbb='LP'):
-    """Every requested plot of every target, drawn in parallel (S.n_workers processes)."""
+    """Every requested plot of every target, drawn in parallel (S.n_workers processes). plots: datamc (every Xbb
+    selection, incl. fail), scores, pileup, passfail (every WP with its fail selection in xbb_wps)."""
     global _H
     _H = H
     tasks = []
@@ -972,6 +1114,11 @@ def plot_all(S, H, plots=('datamc', 'scores'), scores_xbb='LP'):
             tasks.append(('scores', target, scores_xbb))
         if 'pileup' in plots:
             tasks.append(('pileup', target, 'none' if 'none' in S.xbb_wps else S.xbb_wps[0]))
+        if 'passfail' in plots:
+            pairs = [wp for wp in S.xbb_wps if f'{FAIL_PREFIX}{wp}' in S.xbb_wps]
+            if not pairs:
+                print(f"[WARNING] passfail: no working point with its fail selection in xbb_wps {S.xbb_wps}")
+            tasks += [('passfail', target, wp) for wp in pairs]
     workers = max(1, min(S.n_workers, len(tasks)))
     if workers == 1:
         return [_plot_task(t) for t in tasks]
@@ -1003,3 +1150,5 @@ def report(S, H):
                     frac = tot['non-bb'] / allw if allw else 0
                     print(f"  {proc} non-bb check ({which}): bb {tot['bb']:.2f}, non-bb {tot['non-bb']:.2f} "
                           f"({frac:.1%}), unknown {tot['unknown']:.2f}")
+        for wp in [w for w in S.xbb_wps if f'{FAIL_PREFIX}{w}' in S.xbb_wps]:
+            print_passfail(S, H, target, wp)

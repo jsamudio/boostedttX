@@ -33,7 +33,8 @@ AN_SETTINGS = {
         "lumi_label": "138",                      # fb-1, luminosity label of the summed-years figures
         # notebooks
         "coffea_dir": "outputs/nominal",          # DataVsMC: run_pipeline.py layout <dir>/<group>/merged/*.coffea
-        "datamc_xbb": ["none", "LP"],             # Data/MC appendix: Xbb selections (one notebook run, NB_XBB_WPS)
+        "datamc_xbb": ["none", "LP", "failLP"],   # Data/MC appendix: Xbb selections (one notebook run, NB_XBB_WPS);
+                                                  # failLP: candidate below LP (reviewer request), + pass/fail plots
         "datamc_targets": ["2016", "2017", "2018", "Run2"],   # per year and the summed Run 2
         "scores_xbb": "LP",                       # SPANet score plots (MC only) from this selection
         "trigeff_dir": "outputs/trigeff/{year}/nominal/trigeff_{lepton}",   # TrigEff COFFEA_DIR per era
@@ -50,7 +51,7 @@ AN_SETTINGS = {
         "com": 13.6,
         "lumi_label": "110",                      # whole fb-1 on every 2024 figure
         "coffea_dir": "outputs/nominal",
-        "datamc_xbb": ["none", "LP"],             # no cut and the loose WP (analysis_years.XBB_WP_DICT, = training cut)
+        "datamc_xbb": ["none", "LP", "failLP"],   # no cut, the loose WP (analysis_years.XBB_WP_DICT, = training cut), fail
         "datamc_targets": ["2024"],
         "scores_xbb": "LP",
         "datamc_channel": "all",
@@ -131,8 +132,17 @@ def trigeff_inputs(directory):
 
 
 def xbb_tag(xbb):
-    """Output tag of the DataVsMC notebooks: NoXbb, XbbLP, Xbb0p5."""
-    return "NoXbb" if xbb in (None, "none") else f"Xbb{xbb}".replace(".", "p")
+    """Output tag of the DataVsMC notebooks: NoXbb, XbbLP, Xbb0p5, XbbFailLP (as datamc.xbb_tag)."""
+    if xbb in (None, "none"):
+        return "NoXbb"
+    if xbb.startswith("fail"):
+        return f"XbbFail{xbb[4:]}".replace(".", "p")
+    return f"Xbb{xbb}".replace(".", "p")
+
+
+def _passfail_wps(xbbs):
+    """Working points of the Data/MC selections that have their fail selection too (pass / fail plots)."""
+    return [x for x in xbbs if f"fail{x}" in xbbs]
 
 
 @dataclass
@@ -277,10 +287,13 @@ def _datamc_figure(run):
             if c.settings.get("scores_xbb"):
                 x = c.settings["scores_xbb"]
                 out[f"spanet/SPANet_scores_{stem(c, t, x)}.pdf"] = f"SPANet_scores_{stem(c, t, x)}.pdf"
+            for x in _passfail_wps(c.settings["datamc_xbb"]):
+                out[f"baseline/PassFail_{stem(c, t, x)}.pdf"] = f"PassFail_{stem(c, t, x)}.pdf"
         return out
 
     def commands(c):
-        plots = ["datamc"] + (["scores"] if c.settings.get("scores_xbb") else [])
+        plots = (["datamc"] + (["scores"] if c.settings.get("scores_xbb") else [])
+                 + (["passfail"] if _passfail_wps(c.settings["datamc_xbb"]) else []))
         settings = [f"TARGET_ERAS={','.join(c.settings['datamc_targets'])}",
                     f"XBB_WPS={','.join(c.settings['datamc_xbb'])}", f"PLOTS={','.join(plots)}",
                     f"SCORES_XBB={c.settings.get('scores_xbb') or 'LP'}", f"PLOT_DIR={c.work}",
@@ -298,7 +311,8 @@ def _datamc_figure(run):
     labels = "fig:datamc:*, fig:spanet_scores_years" + _not_in_an(run)
     return Figure(key="datamc", label=labels, run=run, stage="notebook", outputs=outputs,
                   commands=commands, inputs=inputs,
-                  note="Data/MC appendix (per year and summed) and SPANet scores, MC only (DataVsMC.ipynb, datamc.py)")
+                  note="Data/MC appendix (per year and summed; pass, fail), pass/fail tt+bb and tt+LF/C shapes, and SPANet "
+                       "scores, MC only (DataVsMC.ipynb, datamc.py)")
 
 
 FIGURES += [
