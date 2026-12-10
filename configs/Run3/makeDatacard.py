@@ -21,6 +21,7 @@
 #   * VV not in the cards: negligible (common/minor_process_check.py --process VV, 2026-12-01: 0.026% of the background, at most 0.44% per
 #     NN bin, from 9 MC events); still pickled (VV.pkl)
 #   * jet variations: found from the varied pickles (jet_systematics), pocket-coffea names
+#   * JES nuisances jes_<source>_13p6TeV: decorrelated from Run 2 (JES_RUN_SUFFIX)
 #   * 13.6 TeV numbers that are not known yet are PLACEHOLDERS (Run 2 values), listed in
 #     PLACEHOLDERS and printed at every run
 
@@ -161,9 +162,18 @@ def jet_variation_sides(tag):
     return ['Up'] if tag in ONE_SIDED_JET_TAGS else ['Up', 'Down']
 
 
+# Suffix of the JES nuisance names: JES decorrelated between Run 2 and Run 3 (the other jet, MET and electron
+# nuisances carry the year). Correlations between the runs follow the nuisance names; AN Section 8:
+# theory shared (same names), experimental per year or per run, except the muon SF syst parts
+# (mu_<key>_sf_syst, MUO) and lep_phasespace, shared on purpose.
+JES_RUN_SUFFIX = '_13p6TeV'
+
+
 def jet_nuisance(tag, year):
-    """Nuisance name of a jet variation (pocket-coffea name in the pickles). JES: correlated across
-    years, AK4 and AK8 jets shifted together (AK4AK8_JES_<source> -> jes_<source>, as Run 2; JME);
+    """Nuisance name of a jet variation (pocket-coffea name in the pickles). JES: AK4 and AK8 jets shifted
+    together (AK4AK8_JES_<source> -> jes_<source>_13p6TeV; JME), correlated across the Run 3 years and
+    decorrelated from Run 2 (JES_RUN_SUFFIX: Run 2 names its correlated sources jes_<source>, which would
+    otherwise be shared in a Run 2 + Run 3 card; JERC, Nov 2024: decorrelate fully between Run 2 and Run 3);
     JER, JMS, JMR: per year, JER separately for AK4 and AK8. MET unclustered energy and electron scale /
     smearing: per year."""
     if tag in ELECTRON_VARIATIONS:            # electron scale / smearing (EleScaleSmear run)
@@ -174,12 +184,12 @@ def jet_nuisance(tag, year):
         return f'met_unclust_{year}'
     m = re.match(r'AK4AK8_JES_?(\w*)$', tag)
     if m:
-        return f'jes_{m.group(1)}'
+        return f'jes_{m.group(1)}{JES_RUN_SUFFIX}'
     m = re.match(r'(AK[48])\w*?_(JES|JER)_?(\w*)$', tag)
     if m is None:
         return f'{tag.lower()}_{year}'
     jet = m.group(1).lower()
-    return f'jer_{jet}_{year}' if m.group(2) == 'JER' else f'jes_{m.group(3)}_{jet}'
+    return f'jer_{jet}_{year}' if m.group(2) == 'JER' else f'jes_{m.group(3)}_{jet}{JES_RUN_SUFFIX}'
 
 
 def jet_systematics(years):

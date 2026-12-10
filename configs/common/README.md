@@ -20,6 +20,8 @@ pocket-coffea, 0.9.x with the calibrator system).
 | `plot_templates.py` | pre-fit datacard templates; `--merge` puts several cards (e.g. the SR and CR of the two-step cards) side by side in one figure; `--com` sets the lumi rounding (`LUMI_DIGITS`: 13 TeV 0.1 fb-1, 13.6 TeV whole fb-1) |
 | `minor_process_check.py` | is a process left out of the cards negligible? its yield vs the card background and the signal per datacard bin (default or two-step `--ttlf-cut` regions), from the pickles; run from `configs/Run2` or `configs/Run3` (`--process QCD`, `VV`) |
 | `sum_datacards.py` | sums per-year cards into one card + shape file (integrated Run 2 fit) |
+| `merge_eft_scaling.py` | merges the EFT scaling JSONs of several runs for a combined card, renaming the channels to the combineCards labels (`JSON:{region}13_{channel}`); `--card` checks every entry against the card |
+| `plot_spanet_loss.py` | training and validation loss per epoch (total loss as the mean of the terms, classification loss) from a SPANet TensorBoard log (`version_N`); run in the SPANet environment |
 
 ## Analysis-note figures (`make_an_plots.py`)
 
