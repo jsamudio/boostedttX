@@ -335,7 +335,7 @@ def setup(run, coffea_dir='outputs/nominal', targets=None, xbb_wps=('none',), pl
                show_data=show_data, scores_show_data=scores_show_data, ttb_scale=float(ttb_scale),
                ttb_k_range=tuple(ttb_k_range) if ttb_k_range else None, include_pdf=include_pdf,
                n_workers=int(n_workers), use_cache=use_cache, cache_dir=cache_dir, ratio_range=tuple(ratio_range),
-               blind=dict(blind if blind is not None else {'ZH_bbvLscore': 0.8}),
+               blind=dict(blind if blind is not None else BLIND),
                mc_processes=mc_processes, fill_processes=[p for p in mc_processes if p not in SIGNALS] + SIGNAL_BINS,
                groups=groups,
                eras=sorted({e for eras in target_eras.values() for e in eras}), target_eras=target_eras,
@@ -373,6 +373,9 @@ def _is_number(x):
 
 FAIL_PREFIX = 'fail'
 FIT_WP = 'LP'          # Xbb working point of the fit selection: its fail region is orthogonal to the fit (not blinded)
+# Data hidden above these values in the plot of that variable (setup(blind=...) overrides): the Xbb score above 0.8
+# and the Z/H candidate pT above 350 GeV (the high-pT region of the fit). Only the plot of the variable itself.
+BLIND = {'ZH_bbvLscore': 0.8, 'ZH_pt': 350.0}
 
 
 def fail_of(sel):
@@ -864,7 +867,7 @@ def _draw(S, H, ax, rax, sel, target, var, show_data):
               edgecolor='red', facecolor='none', linewidth=0, label=r'Stat $\oplus$ syst. unc.')
     data = data.astype(float)
     if var in S.blind and fail_of(sel) != FIT_WP:     # the fail region of the fit WP is not in the fit
-        data[centers > S.blind[var]] = np.nan
+        data[edges[1:] > S.blind[var] + 1e-6] = np.nan   # every bin reaching above the threshold
     has_data = show_data and np.nansum(data) > 0
     if has_data:
         hep.histplot(data, bins=edges, ax=ax, histtype='errorbar', color='black', yerr=np.sqrt(data),
