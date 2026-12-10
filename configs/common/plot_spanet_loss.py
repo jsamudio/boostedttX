@@ -14,10 +14,12 @@ Run where tensorboard and matplotlib are installed (the SPANet environment). Pan
     validation_classification_loss.
 Training values are the mean over the logged steps of each epoch (every log_every_n_steps). The validation
 loss runs without dropout, so it can lie below the training loss. The epoch of best_checkpoint.json (the
-exported weights) is marked. Validation losses exist only for trainings with the SPANet version that logs
+exported weights) is marked; without that file (training stopped early, e.g. by an assignment-loss
+divergence, or older SPANet) the checkpoint the export picks from the checkpoint names. Validation losses exist only for trainings with the SPANet version that logs
 them (jsamudio/SPANet 51a5109, 2026-11-19); for older trainings only the training curves are drawn.
 """
 import argparse
+import glob
 import json
 import os
 import re
@@ -87,6 +89,32 @@ def load(log_dir):
         info = json.load(open(best))
         m = re.search(r"epoch=(\d+)", json.dumps(info))
         out["best_epoch"] = int(info["epoch"]) if "epoch" in info else (int(m.group(1)) if m else None)
+    else:
+        # No best_checkpoint.json: the training ended before trainer.fit returned (e.g. "Assignment loss has
+        # diverged!", walltime) or ran SPANet before 51a5109. The export (evaluation.best_checkpoint) then takes
+        # the best metric in the checkpoint names (max for accuracies, min for losses); SPANet before 51a5109
+        # took the last checkpoints/epoch* name in string order (epoch=9 after epoch=12) instead.
+        ckpts = sorted(glob.glob(os.path.join(log_dir, "checkpoints", "epoch*")))
+        if ckpts:
+            scored = [(m.group(1), float(m.group(2)), c) for c in ckpts
+                      if (m := re.search(r"-([A-Za-z_]+)=(-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)\.ckpt$", os.path.basename(c)))]
+            new_code = "checkpoint_metric" in options
+            if new_code and len(scored) == len(ckpts) and len({n for n, _, _ in scored}) == 1:
+                pick = (min if "loss" in scored[0][0] else max)(scored, key=lambda x: x[1])[2]
+                rule = f"best {scored[0][0]} in the names"
+            elif new_code:
+                pick = max(ckpts, key=lambda c: int(m.group(1)) if (m := re.search(r"epoch=(\d+)", c)) else -1)
+                rule = "highest epoch"
+            else:
+                pick, rule = ckpts[-1], "last in string order (SPANet before 51a5109)"
+            m = re.search(r"epoch=(\d+)", os.path.basename(pick))
+            out["best_epoch"] = int(m.group(1)) if m else None
+            last_epoch = max(per_epoch_any) if (per_epoch_any := out.get("train_total") or out.get("train_cls")) else None
+            print(f"    {log_dir}: no best_checkpoint.json (training ended early, last logged epoch {last_epoch}, "
+                  f"or SPANet before 51a5109); saved: " + ", ".join(os.path.basename(c) for c in ckpts)
+                  + f"; the export takes {os.path.basename(pick)} ({rule})")
+        else:
+            print(f"    {log_dir}: no best_checkpoint.json and no checkpoints/epoch*: exported epoch not marked")
     return out
 
 
@@ -113,7 +141,7 @@ def main():
     fig, axes = plt.subplots(len(runs), 2, figsize=(14, 6 * len(runs)), squeeze=False)
     colors = {"train": "#1f77b4", "val": "#ff7f0e"}
     for row, (run, label) in enumerate(zip(runs, labels)):
-        print(f"--- {label}: {run['n_terms']} loss terms; best epoch {run['best_epoch']}")
+        print(f"--- {label}: {run['n_terms']} loss terms; exported epoch {run['best_epoch']}")
         if "val_total" not in run:
             print("    no validation_loss in the log (training older than SPANet 51a5109): training curves only")
         for col, (kind, title) in enumerate([("total", "Total loss (mean of the terms)"),
