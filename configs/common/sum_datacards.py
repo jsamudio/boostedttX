@@ -98,6 +98,30 @@ class Templates:
     """Histogram access for one card (files opened once)."""
     def __init__(self, card):
         self.card, self.files = card, {}
+        self.empty = set()          # (process, channel) without a histogram in this card: zeros
+
+    def nominal(self, process, channel):
+        """Nominal template. A process without events in this card has no histogram (makeDatacard writes none),
+        e.g. a minor background in one year: it contributes zeros with the channel's binning."""
+        h = self.get(process, channel)
+        if h is not None:
+            return h
+        edges = self.channel_edges(channel)
+        if (process, channel) not in self.empty:
+            self.empty.add((process, channel))
+            print(f"[WARNING] {self.card['dir']}: no {channel}/{process} histogram (no events?), summed as zero")
+        return np.zeros(len(edges) - 1), np.zeros(len(edges) - 1), edges
+
+    def channel_edges(self, channel):
+        for b, p, _ in self.card["columns"]:
+            if b == channel:
+                h = self.get(p, b)
+                if h is not None:
+                    return h[2]
+        h = self.get("data_obs", channel)
+        if h is not None:
+            return h[2]
+        raise SystemExit(f"No histogram at all for channel {channel} in {self.card['dir']}")
 
     def get(self, process, channel, systematic=None):
         path, name = shape_pattern(self.card, process, channel, systematic is not None)
@@ -132,7 +156,7 @@ def process_yields(cards, templates):
     out = {}
     for y, (card, tpl) in enumerate(zip(cards, templates)):
         for b, p, _ in card["columns"]:
-            values = tpl.get(p, b)[0]
+            values = tpl.nominal(p, b)[0]
             out[(y, p)] = out.get((y, p), 0.0) + float(np.sum(values))
     return out
 
@@ -169,12 +193,14 @@ def summed_shape(name, cards, templates, channel, process, column):
     up = down = None
     used = False
     for card, tpl in zip(cards, templates):
-        nom = tpl.get(process, channel)[0]
+        nom = tpl.nominal(process, channel)[0]
         n = card["nuisances"].get(name)
         if n is not None and n[1][column] != "-":
             if n[1][column] != "1":
                 raise SystemExit(f"shape '{name}' has scale {n[1][column]} for {channel}/{process}: only 1 supported")
             u, d = tpl.get(process, channel, f"{name}Up"), tpl.get(process, channel, f"{name}Down")
+            if (process, channel) in tpl.empty:       # no events: no variations either
+                u = d = (nom,)
             if u is None or d is None:
                 raise SystemExit(f"Missing {name}Up/Down template for {channel}/{process} in {card['dir']}")
             u, d, used = u[0], d[0], True
@@ -206,7 +232,7 @@ def write(cards, paths, out):
 
     # nominal and data
     for c, (b, p, _) in enumerate(columns):
-        parts = [tpl.get(p, b) for tpl in templates]
+        parts = [tpl.nominal(p, b) for tpl in templates]
         add(f"{b}_{p}", sum(x[0] for x in parts), sum(x[1] for x in parts), parts[0][2])
     for b in channels:
         parts = [tpl.get("data_obs", b) for tpl in templates]
@@ -230,7 +256,7 @@ def write(cards, paths, out):
                 if summed is None:
                     values.append("-")
                     continue
-                nom_edges = templates[0].get(p, b)[2]
+                nom_edges = templates[0].nominal(p, b)[2]
                 nom_var = hists[f"{b}_{p}"].view().variance
                 add(f"{b}_{p}_{name}Up", summed[0], nom_var, nom_edges)
                 add(f"{b}_{p}_{name}Down", summed[1], nom_var, nom_edges)
