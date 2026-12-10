@@ -225,7 +225,7 @@ def _run_modules(run, btag_norm, th_as_is):
         kwargs['th_as_is'] = th_as_is
     o2p = outputToPkl.OutputToPkl([], **kwargs)
     return dict(ay=analysis_years, ds=datacard_shapes, md=makeDatacard, o2p_mod=outputToPkl, o2p=o2p,
-                pdf=pdf_uncertainty, pbs=pbs_tools, samples=samples)
+                o2p_kwargs=kwargs, pdf=pdf_uncertainty, pbs=pbs_tools, samples=samples)
 
 
 def _shape_nuisances(run, md):
@@ -728,6 +728,7 @@ def _cache_key(S, files):
     cfg = {k: getattr(S, k) for k in ('run', 'eras', 'xbb_wps', 'channel', 'show_data', 'scores_show_data',
                                       'ttb_scale', 'include_pdf', 'mc_processes', 'spanet_model')}
     cfg['vars'] = S.hist_vars()
+    cfg['o2p_kwargs'] = S.extra.get('o2p_kwargs', {})       # e.g. th_as_is (Run 3): changes the tH weights
     cfg['binning'] = BINNING
     h.update(json.dumps(cfg, sort_keys=True, default=str).encode())
     return h.hexdigest()
