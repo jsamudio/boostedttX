@@ -322,7 +322,7 @@ def setup(run, coffea_dir='outputs/nominal', targets=None, xbb_wps=('none',), pl
         target_eras[t] = eras
     for wp in xbb_wps:
         cut = fail_of(wp) if fail_of(wp) is not None else wp
-        if cut in ('', 'none'):
+        if fail_of(wp) is not None and cut in ('', 'none'):
             raise ValueError(f"Xbb selection '{wp}': a fail selection needs a working point or cut (e.g. failLP)")
         if cut not in ('none', None) and not _is_number(cut):
             for e in {e for eras in target_eras.values() for e in eras}:
