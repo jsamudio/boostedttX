@@ -374,8 +374,9 @@ def _is_number(x):
 FAIL_PREFIX = 'fail'
 FIT_WP = 'LP'          # Xbb working point of the fit selection: its fail region is orthogonal to the fit (not blinded)
 # Data hidden above these values in the plot of that variable (setup(blind=...) overrides): the Xbb score above 0.8
-# and the Z/H candidate pT above 350 GeV (the high-pT region of the fit). Only the plot of the variable itself.
-BLIND = {'ZH_bbvLscore': 0.8, 'ZH_pt': 350.0}
+# and the Z/H candidate and leading AK8 jet pT above 350 GeV (the high-pT region of the fit). Only the plot of the
+# variable itself.
+BLIND = {'ZH_bbvLscore': 0.8, 'ZH_pt': 350.0, 'fatjet1_pt': 350.0}
 
 
 def fail_of(sel):
