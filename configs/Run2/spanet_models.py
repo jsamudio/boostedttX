@@ -53,10 +53,25 @@ SPANET_MODELS = {
     "noOverlap_MultiWP": {
         "path": f"{SPANET_DIR}/fullRun2_NoOverlap_MultiWP.onnx",
         "jet_features": _JET, "fatjet_features": _FATJET_MULTIWP, "clean_jets": True},
+    "refactor_update": {
+        "path": f"{SPANET_DIR}/run2_refactor_update.onnx",
+        "jet_features": ["pt", "eta", "sin_phi", "cos_phi", "btagB"],
+        "fatjet_features": ["pt", "eta", "sin_phi", "cos_phi", "xbb_wp_L", "xbb_wp_M", "xbb_wp_T"],
+        "event_features": ["sphericity", "aplanarity", "centrality", "n_jets", "n_bjets_L", "n_bjets_M", "n_bjets_H"],
+        "count_clean_jets": False,
+        "clean_jets": True},
+    "run2_2fold": {
+        "path": f"{SPANET_DIR}/run2_2fold_fold{{fold}}.onnx", "n_folds": 2,
+        "jet_features": _JET,
+        "fatjet_features": _FATJET_MULTIWP,
+        "event_features": ["sphericity", "aplanarity", "centrality", "n_jets", "n_bjets_L", "n_bjets_M", "n_bjets_H"],
+        "count_clean_jets": False,
+        "clean_jets": True},
 }
 
 # Models evaluated / exported / turned into datacards
-ACTIVE_MODELS = ["noOverlap_MultiWP", "refactor_noOverlap_MultiWP"]
+#ACTIVE_MODELS = ["noOverlap_MultiWP", "refactor_noOverlap_MultiWP"]
+ACTIVE_MODELS = ["refactor_update", "run2_2fold"]
 
 N_ENCODER_FEATURES = 32
 
