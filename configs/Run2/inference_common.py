@@ -23,7 +23,9 @@ Environment overrides (no need to edit any file for these):
                                    MuonScale     muon momentum scale (Rochester, RoccoR total uncertainty,
                                                  MC) -> muon_roccorUp/Down; needs the Rochester corrections on
     PC_NO_ROCHESTER=1            muon Rochester corrections off (impact check against the nominal)
-    PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)
+    PC_DCTR=0 / 1                DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (5FS ttbar,
+                                 dctr.py): default on in nominal runs of groups with those samples; 0 = off,
+                                 1 = also in shape-variation runs
 """
 import os
 import sys
@@ -81,12 +83,17 @@ LOCALDIR = os.path.dirname(os.path.abspath(__file__))
 # Eras processed when PC_ERAS is not set
 DEFAULT_ERAS = ['2018']
 
-# DCTR hdamp weights (PC_DCTR=1): tried on the nominal 4FS ttbb against the dedicated hdamp samples.
+# DCTR hdamp weights dctr_hdamp_up/down: the hdamp (ME-PS matching) shape uncertainty of the 5FS ttbar
+# (TTBar in the cards, makeDatacard 'hdamp'). The models are trained on 5FS ttbar and reproduce the
+# dedicated 5FS hdamp samples (gen-level check, 2026-11-06); they do not describe the 4FS ttbb (tt_B keeps
+# the lnN hdamp_ttbb from its dedicated samples), see review-notes "DCTR hdamp validation (ttbb 2018)".
+# On by default in the nominal MC runs of groups with these samples, off in the shape-variation runs
+# (dctr_options; PC_DCTR=1 forces it on, PC_DCTR=0 off).
 # 13 TeV classifiers of the TOP MLReweighting twiki (CERN login, so downloaded by hand into
 # params/dctr/, not in git): https://twiki.cern.ch/twiki/pub/CMS/MLReweighting/<file>
 DCTR_DIR = f"{LOCALDIR}/params/dctr"
 DCTR_HDAMP = {
-    "samples": ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu"],
+    "samples": ["TTToSemiLeptonic", "TTTo2L2Nu", "TTToHadronic"],
     "models": {"up": f"{DCTR_DIR}/mymodel12_hdamp_up_13TeV.onnx",
                "down": f"{DCTR_DIR}/mymodel12_hdamp_down_13TeV.onnx"},
 }
@@ -181,16 +188,23 @@ def shape_variation_settings(parameters, eras, variation):
                      f"of analysis_years.jes_run_tags(): {jes_run_tags()}")
 
 
-def dctr_options():
-    """Workflow option 'dctr_hdamp' (configs/common/dctr.py): DCTR_HDAMP with PC_DCTR=1, else None (off)."""
-    if not os.environ.get("PC_DCTR"):
+def dctr_options(sample_list):
+    """Workflow option 'dctr_hdamp' (configs/common/dctr.py): DCTR_HDAMP, or None (off).
+    On by default when the group has DCTR_HDAMP samples and the run is nominal (no PC_JEC_VARIATION: the
+    cards take hdamp from the nominal pickles only); PC_DCTR=1 forces it on, PC_DCTR=0 off."""
+    flag = os.environ.get("PC_DCTR", "")
+    if flag == "0":
+        return None
+    variation = os.environ.get("PC_JEC_VARIATION", "")
+    if flag != "1" and (not set(sample_list) & set(DCTR_HDAMP["samples"])
+                        or (variation and variation.lower() != "nominal")):
         return None
     missing = [var for var, path in DCTR_HDAMP["models"].items() if not path]
     if missing:
-        raise ValueError(f"PC_DCTR=1 but no DCTR model for {missing}: set DCTR_HDAMP['models'] in inference_common.py")
+        raise ValueError(f"DCTR hdamp weights on but no DCTR model for {missing}: set DCTR_HDAMP['models'] in inference_common.py")
     absent = [path for path in DCTR_HDAMP["models"].values() if not os.path.exists(path)]
     if absent:
-        raise FileNotFoundError(f"PC_DCTR=1 but the DCTR model(s) {absent} are missing: download them from "
+        raise FileNotFoundError(f"DCTR hdamp weights on (PC_DCTR=0 turns them off) but the DCTR model(s) {absent} are missing: download them from "
                                 f"https://twiki.cern.ch/twiki/pub/CMS/MLReweighting/ (CERN login) into {DCTR_DIR}/")
     print(f"--> DCTR hdamp weights for {DCTR_HDAMP['samples']}")
     return {"samples": list(DCTR_HDAMP["samples"]), "models": dict(DCTR_HDAMP["models"])}
@@ -386,7 +400,7 @@ def build_config(group, eras=None, sample_list=None):
         "xbb_wp_cuts": {era: xbb_wp_cuts(era) for era in ERAS},
         "btag_calib": not is_data and selection == "analysis",
         "prefilter_btag_mask": selection == "analysis",
-        "dctr_hdamp": dctr_options() if selection == "analysis" and not is_data else None,
+        "dctr_hdamp": dctr_options(sample_list) if selection == "analysis" and not is_data else None,
         "trigger_reference_muon": opts.get("reference_muon", False),
         "hlt_columns": TRIGEFF_HLT_COLUMNS if selection == "trigeff" else [],
     }

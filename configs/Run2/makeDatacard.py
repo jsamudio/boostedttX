@@ -369,7 +369,7 @@ class ShapeSystematic(Systematic):
                 self.histos[f'{process}_{y}_{self.name}Down'] = {'sumw': down, 'sumw2': down}
 
     # Variations stored as standalone factors (no nominal column to divide out)
-    STANDALONE_WEIGHTS = ('pdfWeight', 'mu_r', 'mu_f', 'mu_rf', 'isr', 'fsr') + tuple(TT_CATEGORY_XSEC_UNC)
+    STANDALONE_WEIGHTS = ('pdfWeight', 'mu_r', 'mu_f', 'mu_rf', 'isr', 'fsr', 'dctr_hdamp') + tuple(TT_CATEGORY_XSEC_UNC)
 
     def makeUpDownHist(self):
         for process in self.ids:
@@ -771,6 +771,21 @@ class MakeDataCard:
         for y in self.years:
             self.dc_dict[y].write(str2write)
 
+    def check_dctr_weights(self, process):
+        """The DCTR hdamp weights of `process` must exist and not be the default 1 (set for samples without
+        DCTR, e.g. a production run with PC_DCTR=0): otherwise the hdamp nuisance would silently be zero."""
+        for y in self.years:
+            df = self.data_dict.get(f'{process}_{y}')
+            if df is None:
+                continue
+            missing = [c for c in ('dctr_hdamp_up', 'dctr_hdamp_down') if c not in df.columns]
+            if missing:
+                raise KeyError(f'{process} {y}: no {missing} in the pickle; rerun the nominal production with the '
+                               f'DCTR weights (inference_common.DCTR_HDAMP) and pickle again')
+            if np.all(df['dctr_hdamp_up'].to_numpy() == 1.0) and np.all(df['dctr_hdamp_down'].to_numpy() == 1.0):
+                raise ValueError(f'{process} {y}: dctr_hdamp_up/down are all 1 (no DCTR weights computed: '
+                                 f'PC_DCTR=0 or an older production); the hdamp nuisance would be zero')
+
     def procs_with_columns(self, procs, cols, years=None):
         """Processes whose dataframes contain all `cols` in every requested year."""
         years = self.years if years is None else years
@@ -875,7 +890,7 @@ class MakeDataCard:
                                     **({'VJets': VJETS_PDF_UNC} if 'VJets' in qq_procs else {})}
                                 for y in self.years}, grps=('theo',))
         lnN('UE',         ['TTBar'], 1.01,  0.99,  grps=('theo',))
-        lnN('hdamp',      ['TTBar'], 1.049, 0.954, grps=('theo',))
+        # hdamp of TTBar (5FS): shape from the DCTR weights, below (weight_shape 'hdamp'); was lnN 1.049/0.954
         lnN('hdamp_ttbb', ['tt_B'],  1.027, 0.974, grps=('theo',))
 
 
@@ -931,6 +946,10 @@ class MakeDataCard:
         # top pT: reweighting off (Up) vs on (nominal), one-sided in the pickles; Down mirrored per bin
         weight_shape('toppt', 'up/down', ttbar_mc, 'topptWeight_Up', 'topptWeight_Down', ('theo',),
                      nominal='topptWeight', symmetrize=True)
+        # ME-PS matching (hdamp) of the 5FS ttbar: DCTR weights dctr_hdamp_up/down (inference_common.DCTR_HDAMP),
+        # shape and acceptance effect; the weights keep the inclusive cross section (mean 1.000-1.002 on 5FS ttbar)
+        self.check_dctr_weights('TTBar')
+        weight_shape('hdamp',    'up/down',     ['TTBar'], 'dctr_hdamp_up', 'dctr_hdamp_down', ('theo',))
         weight_shape('isr_tt',   'ps',          ['TTBar'], 'isr_up', 'isr_down', ('theo',), extraQC=True)
         weight_shape('fsr_tt',   'ps',          ['TTBar'], 'fsr_up', 'fsr_down', ('theo',), extraQC=True)
         weight_shape('isr_ttbb', 'ps',          ['tt_B'],  'isr_up', 'isr_down', ('theo',), extraQC=True)
