@@ -1,0 +1,7 @@
+# Type-1 PUPPI MET (pocket-coffea's METCalibrator): jets only, as the JERC type-1 recipe
+# (https://cms-jme-jerc.docs.cern.ch/tex/Type1MET.pdf); the electron scale/smearing and muon corrections
+# and their variations are not propagated to the MET (2026-12-17, as Run 2 ../common/met_calibration.py).
+# Needs pocket-coffea >= 0.10.0 (option added 2026-11-22): older versions ignore the key and propagate.
+met_calibration:
+  "2024":
+    propagate_leptons: false

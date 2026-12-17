@@ -8,7 +8,7 @@ Same structure as `configs/Run2`, with the Run 3 object definitions. The previou
 | | 2024 |
 |---|---|
 | Data / MC | NanoAODv15, Summer24 MC, runs C-I (109.82 fb^-1, golden JSON) |
-| MET | PUPPI MET; pocket-coffea's MET calibrator recomputes the type-1 PUPPI MET from `RawPuppiMET` with the recommended JECs (data and MC) |
+| MET | PUPPI MET; pocket-coffea's MET calibrator recomputes the type-1 PUPPI MET from `RawPuppiMET` with the recommended JECs (data and MC); jets only, the lepton corrections are not propagated (`params/met_calibration.yaml`, `propagate_leptons: false`, JERC recipe; needs pocket-coffea >= 0.10.0) |
 | JECs | pocket-coffea defaults: `Summer24Prompt24_V5`, JER `Summer24Prompt24_JRV2`, reapplied to data and MC (AK4 PUPPI, CorrT1METJet, AK8) |
 | AK4 b tagging | UParTAK4, medium WP from pocket-coffea's btagging parameters (`object_preselection.btag.wp`); fixed-WP SFs over L/M/T (multi-WP method 1a) |
 | AK8 tagger | GloParT XbbVsQCD = Xbb / (Xbb + QCD); the ZH candidate is the leading fatjet in it |

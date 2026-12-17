@@ -20,7 +20,8 @@ Environment overrides:
     PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)
 
 Run 3 object definitions: PUPPI MET (pocket-coffea's default MET calibrator: type-1 PUPPI MET
-recomputed from RawPuppiMET with the recommended JECs, data and MC), UParT AK4 b tagging, GloParT
+recomputed from RawPuppiMET with the recommended JECs, data and MC; jets only, no lepton corrections:
+params/met_calibration.yaml), UParT AK4 b tagging, GloParT
 XbbVsQCD for the fatjets and the GloParT 2-prong regressed fatjet mass.
 """
 import os
@@ -105,7 +106,7 @@ DCTR_HDAMP = {
 }
 
 # params/<name>.yaml merged on top of the pocket-coffea defaults (overrides only)
-PARAMETER_FILES = ["object_preselection", "lepton_scale_factors", "jets_calibration", "lumi"]
+PARAMETER_FILES = ["object_preselection", "lepton_scale_factors", "jets_calibration", "lumi", "met_calibration"]
 
 # Jet types whose JES/JER variations are run (AK4CorrT1METJetPuppi follows AK4PFPuppi for the MET)
 VARIED_JET_TYPES = ["AK4PFPuppi", "AK8PFPuppi"]

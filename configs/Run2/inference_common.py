@@ -20,6 +20,8 @@ Environment overrides (no need to edit any file for these):
                                                  AK8 -> AK8PFPuppi_JERUp/Down
                                    JMSJMR        AK8 mass scale/resolution -> JMSUp/Down, JMRUp (Up only)
                                    METUnclust    unclustered energy of the type-1 MET -> METUnclustUp/Down
+                                   MuonScale     muon momentum scale (Rochester, RoccoR total uncertainty,
+                                                 MC) -> muon_roccorUp/Down; needs the Rochester corrections on
     PC_NO_ROCHESTER=1            muon Rochester corrections off (impact check against the nominal)
     PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)
 """
@@ -154,6 +156,13 @@ def shape_variation_settings(parameters, eras, variation):
         return "fatjet_mass", no_jet_variations
     if variation == "METUnclust":
         return "met_type1_run2", no_jet_variations
+    if variation == "MuonScale":
+        # pocket-coffea's MuonsRochesterCalibrator: muon_roccorUp/Down (MC), pt x (SF +/- total RoccoR error)
+        off = [era for era in eras if not parameters.lepton_scale_factors.muon_sf.rochester.apply.get(era, False)]
+        if off:
+            raise ValueError(f"PC_JEC_VARIATION=MuonScale needs the Rochester corrections, off for {off} "
+                             f"(PC_NO_ROCHESTER set?)")
+        return "muons_rochester", no_jet_variations
     if variation == "JER":
         # default merging (AK4PFchs with the type-1 MET jets): AK4 and AK8 are varied separately;
         # the AK4 JER is split into the JME (|eta|, pT) regions (jet_variation_splits.py)
@@ -168,7 +177,7 @@ def shape_variation_settings(parameters, eras, variation):
         jes = {era: [f"JES_{jes_source(variation, era)}"] for era in ERAS}
         return "jet_calibration", {jet_type: (jes if jet_type in jet_types else no_jet_variations[jet_type])
                                    for jet_type in VARIED_JET_TYPES}
-    raise ValueError(f"PC_JEC_VARIATION={variation} not known: use nominal, JER, JMSJMR, METUnclust or a JES tag "
+    raise ValueError(f"PC_JEC_VARIATION={variation} not known: use nominal, JER, JMSJMR, METUnclust, MuonScale or a JES tag "
                      f"of analysis_years.jes_run_tags(): {jes_run_tags()}")
 
 

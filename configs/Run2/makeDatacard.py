@@ -135,13 +135,15 @@ def jet_variation_sides(tag):
 
 
 def jet_systematics(years):
-    """(pickle tag, nuisance name) of every jet energy / mass nuisance. A name ending in the year
+    """(pickle tag, nuisance name) of every nuisance from a separately processed shape variation (jet energy /
+    mass, unclustered MET, muon momentum scale). A name ending in the year
     is uncorrelated across years (written to that year's card only)."""
     out = jes_nuisances(years)                    # AK4 + AK8 shifted together (analysis_years.JES_SCHEME)
     for y in years:                               # resolution and mass: uncorrelated across years
         out += [(f'AK4PFchs_JER_{r}', f'jer_ak4_{r}_{y}') for r in JER_REGIONS]
         out += [('AK8PFPuppi_JER', f'jer_ak8_{y}'), ('JMS', f'jms_{y}'), ('JMR', f'jmr_{y}')]   # JMR: Up only
         out += [('METUnclust', f'met_unclust_{y}')]     # unclustered MET energy (type-1 MET)
+        out += [('muon_roccor', f'muon_scale_{y}')]     # muon momentum scale (Rochester total; MuonScale run)
     return out
 
 

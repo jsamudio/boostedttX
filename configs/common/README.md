@@ -102,7 +102,10 @@ AK4 jets entering the type-1 MET are propagated (not AK8).
 `METType1Calibrator` recomputes, for data and MC, nominal and every jet variation,
 `MET = RawMET - sum[pT(L1L2L3[Res]) - pT(L1)] * (1 - muonSubtrFactor)` over `Jet` and `CorrT1METJet`
 as corrected by the JetsCalibrator (corrected pT > 15 GeV, EM fraction < 0.9), with the L1 factor
-from the same payload (MC tag, or the data tag of the run era), plus the lepton scale corrections.
+from the same payload (MC tag, or the data tag of the run era). The lepton scale corrections
+(Rochester, electron scale/smearing) and their variations are not propagated (`PROPAGATE_LEPTONS = False`,
+2026-12-17: the JERC type-1 recipe propagates jets only; Run 3 sets `propagate_leptons: False` in
+pocket-coffea's `METCalibrator`).
 pocket-coffea's default `METCalibrator` instead uses an L1 factor of 1 (only right for PUPPI jets)
 and returns the raw MET in data when `apply_data` is false.
 

@@ -146,10 +146,10 @@ resubmitting.
 
 From the host (where `qsub` is available; pocket-coffea is run inside apptainer automatically):
 ```bash
-python run_pipeline.py inference --backend pbs --groups signal bkg minor --eras 2018 --jec-variations JES_ALL JER JMSJMR METUnclust
-python run_pipeline.py status    --backend pbs --jec-variations JES_ALL JER JMSJMR METUnclust     # done/failed/running per group
-python run_pipeline.py resubmit  --backend pbs --jec-variations JES_ALL JER JMSJMR METUnclust     # failed jobs + new merge
-python run_pipeline.py btagnorm pickle datacard --jec-variations JES_ALL JER JMSJMR METUnclust    # once everything is merged
+python run_pipeline.py inference --backend pbs --groups signal bkg minor --eras 2018 --jec-variations JES_ALL JER JMSJMR METUnclust MuonScale
+python run_pipeline.py status    --backend pbs --jec-variations JES_ALL JER JMSJMR METUnclust MuonScale     # done/failed/running per group
+python run_pipeline.py resubmit  --backend pbs --jec-variations JES_ALL JER JMSJMR METUnclust MuonScale     # failed jobs + new merge
+python run_pipeline.py btagnorm pickle datacard --jec-variations JES_ALL JER JMSJMR METUnclust MuonScale    # once everything is merged
 ```
 `resubmit --include-unfinished` also resubmits jobs that never finished (e.g. killed by the batch
 system); it refuses while PBS still lists the arrays. Per directory the same is available as
@@ -169,7 +169,9 @@ Shape variations are selected per job with `PC_JEC_VARIATION` (`inference_common
 `JES_<source>` (`analysis_years.jes_run_tags`: the 27 individual sources, AK4 + AK8 jets shifted
 together, with FlavorQCD replaced by the pure-flavour sources on AK4 jets and FlavorQCD on AK8 jets;
 checked against the JME files), `JER` (AK4 in 6 JME (|eta|, pT) regions, AK8 separately,
-`jet_variation_splits.py`) and `JMSJMR`
+`jet_variation_splits.py`), `METUnclust` (unclustered MET energy), `MuonScale` (muon momentum scale:
+pocket-coffea's Rochester calibrator, `muon_roccorUp/Down` = RoccoR total uncertainty, MC; card nuisance
+`muon_scale_<year>`, uncorrelated across years) and `JMSJMR`
 (AK8 mass scale/resolution: JMSUp/Down mass x 1.02 / 0.98, JMRUp 10% Gaussian smearing of every jet (the cards take a fraction of its shift, `makeDatacard.JET_TEMPLATE_FRACTION`), no JMRDown; declared by `../common/fatjet_mass_variations.py`, applied in the processor). MET filters and the golden JSON are applied with the
 standard `eventFlags` / `goldenJson` skim cuts; JEC/JER and type-1 MET come from the default
 calibrator sequence.
@@ -193,7 +195,8 @@ calibrator sequence.
 * All MET used (selection, SPANet inputs, `MET_pt`/`MET_phi` columns) is the type-1 PF `MET`,
   recomputed from `RawMET` with the same corrected AK4 jets (`Jet`, `CorrT1METJet`) and the L1 of the
   same payload, for every jet variation, by `../common/met_calibration.py` (replaces pocket-coffea's
-  `METCalibrator`, which uses no L1 for CHS jets and returns raw MET in data).
+  `METCalibrator`, which uses no L1 for CHS jets and returns raw MET in data). Jets only: the lepton
+  corrections (Rochester, electron scale) are not propagated to the MET (JERC type-1 recipe, 2026-12-17).
 * Fatjet mass: every fatjet mass is the ParticleNet regressed mass, as-is in data and in the nominal
   MC (JMAR: no dedicated JMS/JMR correction for DNN-regressed masses; JMS 2% / JMR 3% as the `JMSJMR`
   variations, `../common/fatjet_mass_variations.py`) (`custom_scale_factors.set_fatjet_mass`): `FatJet.mass` and `FatJet.particleNet_mass` both

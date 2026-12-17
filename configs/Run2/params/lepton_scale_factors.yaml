@@ -28,3 +28,7 @@ lepton_scale_factors:
     # checkout instead (shared with the PBS jobs), see inference_common.check_roccor
     rochester:
       so_path: "${config_dir:}/roccor/RoccoR.so"
+      # shape variation MuonScale (PC_JEC_VARIATION, inference_common): muon_roccorUp/Down with the official
+      # RoccoR total uncertainty ("sources" would give one variation per error set); pocket-coffea's default,
+      # set here so that the card nuisance (makeDatacard: muon_scale_<year>) does not change with the default
+      variations: total

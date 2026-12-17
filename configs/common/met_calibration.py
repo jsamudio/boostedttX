@@ -13,8 +13,13 @@ METType1Calibrator therefore recomputes, for data and MC, nominal and every jet 
 over the AK4 type-1 jets, `Jet` and the low-pT `CorrT1METJet`, as corrected (and in MC smeared /
 varied) by pocket-coffea's JetsCalibrator, with corrected pT (muon subtracted) > 15 GeV and, for
 `Jet`, EM fraction < 0.9. The L1 factor comes from the same JEC payload (tag of the chunk: MC tag,
-or the data tag of the run era). The lepton scale corrections of the calibrators before it are
-propagated as well.
+or the data tag of the run era).
+
+Lepton corrections (PROPAGATE_LEPTONS, False since 2026-12-17): the JERC type-1 recipe propagates jets
+only, so the lepton scale corrections of the calibrators before it (Rochester, electron scale/smearing)
+and their variations (MuonScale) are not propagated to the MET. Run 3 does the same with pocket-coffea's
+METCalibrator (met_calibration.<year>.propagate_leptons: False). True restores the previous behaviour
+(every Electron / Muon row, without identification or isolation).
 
 Unclustered energy (MC, variations METUnclustUp/Down, PC_JEC_VARIATION=METUnclust): the recomputed
 MET is shifted by +/- the NanoAOD unclustered-energy shift (MET_MetUnclustEnUpDeltaX/Y; the down
@@ -49,6 +54,7 @@ T1_JET_EM_MAX = 0.9
 T1_JET_TYPE = "AK4PFchs"                         # JEC payload of the type-1 jets (Run 2)
 T1_COLLECTIONS = ("Jet", "CorrT1METJet")         # AK4 jets entering the type-1 MET
 MET_UNCLUST_VARIATIONS = {"METUnclustUp": 1.0, "METUnclustDown": -1.0}   # sign of the NanoAOD shift
+PROPAGATE_LEPTONS = False                        # lepton scale corrections in the MET (JERC recipe: no)
 
 
 def _evaluate(corr, jets_flat, pt_raw_flat, rho_flat, run_flat):
@@ -135,7 +141,7 @@ class METType1Calibrator(Calibrator):
             if coll in events.fields:
                 dx, dy = self.type1_sum(events[coll])
                 mx, my = mx - dx, my - dy
-        for coll in ("Electron", "Muon"):                        # lepton scale corrections
+        for coll in ("Electron", "Muon") if PROPAGATE_LEPTONS else ():   # lepton scale corrections
             key = f"{coll}.pt"
             if key in orig_colls:
                 lep = events[coll]
