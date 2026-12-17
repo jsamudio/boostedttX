@@ -333,7 +333,7 @@ if __name__ == "__main__":
     if args.model_4f and args.hdamp_feature != "nominal":
         ap.error("--model-4f uses the nominal hdamp feature (1.379) only")
     models = ({v: os.path.join(args.model_4f, f) for v, f in MODEL_4F.items()} if args.model_4f
-              else DCTR_HDAMP["models"])
+              else DCTR_HDAMP["tt_5FS"]["models"])
     for path in models.values():
         if not os.path.isfile(path):
             ap.error(f"model not found: {path}")

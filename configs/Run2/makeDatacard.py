@@ -890,8 +890,7 @@ class MakeDataCard:
                                     **({'VJets': VJETS_PDF_UNC} if 'VJets' in qq_procs else {})}
                                 for y in self.years}, grps=('theo',))
         lnN('UE',         ['TTBar'], 1.01,  0.99,  grps=('theo',))
-        # hdamp of TTBar (5FS): shape from the DCTR weights, below (weight_shape 'hdamp'); was lnN 1.049/0.954
-        lnN('hdamp_ttbb', ['tt_B'],  1.027, 0.974, grps=('theo',))
+        # hdamp: shapes from the DCTR weights, below (TTBar 'hdamp' was lnN 1.049/0.954, tt_B 'hdamp_ttbb' 1.027/0.974)
 
 
         # ------------------------------------------------------------------
@@ -946,10 +945,13 @@ class MakeDataCard:
         # top pT: reweighting off (Up) vs on (nominal), one-sided in the pickles; Down mirrored per bin
         weight_shape('toppt', 'up/down', ttbar_mc, 'topptWeight_Up', 'topptWeight_Down', ('theo',),
                      nominal='topptWeight', symmetrize=True)
-        # ME-PS matching (hdamp) of the 5FS ttbar: DCTR weights dctr_hdamp_up/down (inference_common.DCTR_HDAMP),
-        # shape and acceptance effect; the weights keep the inclusive cross section (mean 1.000-1.002 on 5FS ttbar)
+        # ME-PS matching (hdamp): DCTR weights dctr_hdamp_up/down (inference_common.DCTR_HDAMP), normalized at
+        # pickling to each dataset's inclusive cross section (dctr.normalize_columns): acceptance and shape.
+        # TTBar: 5FS ttbar models; tt_B: the 4FS ttbb models (separate nuisance, different samples and models).
         self.check_dctr_weights('TTBar')
-        weight_shape('hdamp',    'up/down',     ['TTBar'], 'dctr_hdamp_up', 'dctr_hdamp_down', ('theo',))
+        self.check_dctr_weights('tt_B')
+        weight_shape('hdamp',      'up/down',   ['TTBar'], 'dctr_hdamp_up', 'dctr_hdamp_down', ('theo',))
+        weight_shape('hdamp_ttbb', 'up/down',   ['tt_B'],  'dctr_hdamp_up', 'dctr_hdamp_down', ('theo',))
         weight_shape('isr_tt',   'ps',          ['TTBar'], 'isr_up', 'isr_down', ('theo',), extraQC=True)
         weight_shape('fsr_tt',   'ps',          ['TTBar'], 'fsr_up', 'fsr_down', ('theo',), extraQC=True)
         weight_shape('isr_ttbb', 'ps',          ['tt_B'],  'isr_up', 'isr_down', ('theo',), extraQC=True)

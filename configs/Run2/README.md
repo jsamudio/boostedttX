@@ -190,10 +190,12 @@ calibrator sequence.
 * Nominal MC weight (`outvars.nominal_weight_factors`) includes `l1prefire_sf` (UL NanoAOD
   `L1PreFiringWeight`, ECAL + muon prefiring) for all years; `l1prefire_<year>` is a datacard shape systematic.
 * The 2018 HEM15/16 veto is in the preselection of every group (no effect on other eras).
-* hdamp of the 5FS ttbar (TTBar): DCTR weights `dctr_hdamp_up/down` (`inference_common.DCTR_HDAMP`, `../common/dctr.py`,
-  13 TeV TOP MLReweighting models in `params/dctr/`, not in git), computed in every nominal MC run of the TTTo* samples
-  (`PC_DCTR=0` off); `makeDatacard.py` turns them into the shape nuisance `hdamp` (correlated across years). tt_B keeps
-  the rate `hdamp_ttbb` from its dedicated 4FS samples.
+* hdamp (ME-PS matching): DCTR weights `dctr_hdamp_up/down` (`inference_common.DCTR_HDAMP`, `../common/dctr.py`),
+  computed in every nominal MC run (`PC_DCTR=0` off) for two model sets: 5FS ttbar (TTTo*, 13 TeV TOP MLReweighting
+  models) and 4FS ttbb (TTbb*, the colleague's 4FS classifiers: t, tbar, LHE b, bbar, extra parton). Models in
+  `params/dctr/` (not in git). `outputToPkl.py` normalizes them per dataset to the inclusive cross section
+  (`dctr_sums`); `makeDatacard.py` makes the shape nuisances `hdamp` (TTBar) and `hdamp_ttbb` (tt_B), correlated
+  across years.
 * JECs: the recommended JECs are reapplied to data and MC jets (`params/jets_calibration.yaml`,
   `apply_jec_Data`), as JME requires.
 * All MET used (selection, SPANet inputs, `MET_pt`/`MET_phi` columns) is the type-1 PF `MET`,

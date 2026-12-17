@@ -17,7 +17,9 @@ Environment overrides:
                                  unclustered energy -> unclust_EnUp/Down; EleScaleSmear: electron
                                  scale/smearing -> ele_scaleUp/Down, ele_smearUp/Down
                                  (SHAPE_CALIBRATOR_ALIASES)
-    PC_DCTR=1                    DCTR hdamp weights dctr_hdamp_up/down for DCTR_HDAMP['samples'] (dctr.py)
+    PC_DCTR=0 / 1                DCTR hdamp weights dctr_hdamp_up/down for the DCTR_HDAMP samples (5FS ttbar,
+                                 dctr.py): default on in nominal runs of groups with those samples; 0 = off,
+                                 1 = also in shape-variation runs
 
 Run 3 object definitions: PUPPI MET (pocket-coffea's default MET calibrator: type-1 PUPPI MET
 recomputed from RawPuppiMET with the recommended JECs, data and MC; jets only, no lepton corrections:
@@ -97,12 +99,18 @@ SHAPE_CALIBRATOR_ALIASES = {
 # Eras processed when PC_ERAS is not set
 DEFAULT_ERAS = ['2024']
 
-# DCTR hdamp weights (PC_DCTR=1): the ttbb has no dedicated hdamp samples in 2024 (the 5FS ttbar has)
+# DCTR hdamp weights dctr_hdamp_up/down (../common/dctr.py), as Run 2: the 5FS ttbar (TTBar, makeDatacard 'hdamp')
+# with the 13.6 TeV classifiers of the TOP MLReweighting twiki. No 4FS ttbb model at 13.6 TeV: tt_B keeps the lnN
+# hdamp_ttbb (makeDatacard.TTBAR_MODELLING_LNN). On by default in the nominal MC runs of groups with these samples,
+# off in the shape-variation runs (dctr.workflow_option; PC_DCTR=1 forces it on, PC_DCTR=0 off).
 DCTR_DIR = "/cms/data/jsamudio/boosted/boostedttX/configs/SemiLeptonic_2024/dctr_models"
 DCTR_HDAMP = {
-    "samples": ["TTbb_Hadronic", "TTbb_SemiLeptonic", "TTbb_2L2Nu"],
-    "models": {"up": f"{DCTR_DIR}/mymodel12_hdamp_up_13.6TeV.onnx",
-               "down": f"{DCTR_DIR}/mymodel12_hdamp_down_13.6TeV.onnx"},
+    "tt_5FS": {
+        "samples": ["TTToSemiLeptonic", "TTTo2L2Nu", "TTToHadronic"],
+        "models": {"up": f"{DCTR_DIR}/mymodel12_hdamp_up_13.6TeV.onnx",
+                   "down": f"{DCTR_DIR}/mymodel12_hdamp_down_13.6TeV.onnx"},
+        "inputs": "tt",
+        "source": f"download from https://twiki.cern.ch/twiki/pub/CMS/MLReweighting/ (CERN login) into {DCTR_DIR}/"},
 }
 
 # params/<name>.yaml merged on top of the pocket-coffea defaults (overrides only)
@@ -214,15 +222,9 @@ def available_jet_variations(parameters, era):
     return out
 
 
-def dctr_options():
-    """Workflow option 'dctr_hdamp' (configs/common/dctr.py): DCTR_HDAMP with PC_DCTR=1, else None (off)."""
-    if not os.environ.get("PC_DCTR"):
-        return None
-    missing = [var for var, path in DCTR_HDAMP["models"].items() if not path]
-    if missing:
-        raise ValueError(f"PC_DCTR=1 but no DCTR model for {missing}: set DCTR_HDAMP['models'] in inference_common.py")
-    print(f"--> DCTR hdamp weights for {DCTR_HDAMP['samples']}")
-    return {"samples": list(DCTR_HDAMP["samples"]), "models": dict(DCTR_HDAMP["models"])}
+def dctr_options(sample_list):
+    """Workflow option 'dctr_hdamp': the DCTR_HDAMP model sets of this group, or None (dctr.workflow_option)."""
+    return dctr.workflow_option(DCTR_HDAMP, sample_list)
 
 
 # Reference muon of the electron trigger efficiency (group option reference_muon, trigeff_ele): the
@@ -457,7 +459,7 @@ def build_config(group, eras=None, sample_list=None):
                         for era, sfs in _resolve_trigger_sfs(eras).items()},
         "spanet_models": active_spanet_models() if selection == "analysis" else {},
         "prefilter_btag_mask": selection == "analysis",
-        "dctr_hdamp": dctr_options() if selection == "analysis" else None,
+        "dctr_hdamp": dctr_options(sample_list) if selection == "analysis" else None,
         "btag_sfs": _resolve_btag_sfs(eras),
     }
     if selection == "spanet":

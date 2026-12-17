@@ -75,7 +75,7 @@ class ZHbbRun3Processor(BaseProcessorABC):
                             files (EleTrigSF / MuTrigSF), "pog" = MUO reference SF, None = 1
       spanet_models       - {name: {path, jet_features, fatjet_features, clean_jets}} (may be empty)
       prefilter_btag_mask - drop events failing btag_mask before stage 2 (analysis selection only)
-      dctr_hdamp          - {samples, models: {up, down}}: DCTR hdamp weights (dctr.py); None = off
+      dctr_hdamp          - {name: {samples, models: {up, down}, inputs}}: DCTR hdamp weights (dctr.py); None = off
       btag_sfs            - {"wps": [loosest .. tightest], "eff": {era: efficiency-map file|None}}:
                             fixed-WP b-tag SFs (custom_scale_factors.sf_btag_multiwp); no file = 1
     '''

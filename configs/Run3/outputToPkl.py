@@ -31,6 +31,9 @@ import numpy as np
 import pandas as pd
 from coffea.util import load
 
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "common"))  # configs/common
+import dctr  # noqa: E402  (DCTR weight normalization)
 import outvars
 from analysis_years import ERA_RE, find_era, ERA_TO_YEAR, LUMI_FB, PICKLE_DIR
 from samples import PICKLE_SIGNAL, PICKLE_BACKGROUND
@@ -215,6 +218,11 @@ class OutputToPkl:
                     df['norm_weight'] = norm
                     df['era'] = era
                     df['year'] = year
+                    # DCTR hdamp weights: normalized to the dataset's inclusive cross section (../common/dctr.py)
+                    dctr_f = dctr.normalize_columns(df, filein.get('dctr_sums'), sample, dataset)
+                    if dctr_f:
+                        print(f"  {sample}/{dataset}: DCTR normalization " +
+                              ", ".join(f"{k} x {v:.4f}" for k, v in dctr_f.items()))
                     frames.append(df)
                     print(f"  {sample}/{dataset} [{variation}]: era={era} -> year={year}, "
                           f"{len(df)} events, norm={norm:.4g}")

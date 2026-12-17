@@ -84,7 +84,7 @@ class ZHbbSpanetProcessor(BaseProcessorABC):
       xbb_wp_cuts         - {era: {L, M, T}} XbbVsQCD thresholds (analysis_years.py)
       btag_calib          - accumulate the b-tag normalization sums (default True; binning in btag_norm.py)
       prefilter_btag_mask - drop events failing btag_mask before stage 2 (default True)
-      dctr_hdamp          - {samples, models: {up, down}}: DCTR hdamp weights (dctr.py); None = off
+      dctr_hdamp          - {name: {samples, models: {up, down}, inputs}}: DCTR hdamp weights (dctr.py); None = off
     '''
 
     def __init__(self, cfg: Configurator):

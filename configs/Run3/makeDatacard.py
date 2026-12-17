@@ -100,13 +100,12 @@ THEORY_LNN = {
     'tt_qsc': (1.024, 0.964),  'ggpdf': 1.025,       # ttbar (TTBar and tt_B): 923.6 +22.6 -33.4 (scale) +-22.8 (PDF+alpha_s) pb
     'st_qsc': (1.014, 0.988),  'qgpdf': 1.018,       # single top t+tW+s 331.878 pb: scale +4.670 -3.849, PDF+alpha_s +5.981 -4.781 pb (larger side)
 }
-# ttbar modelling (lnN). PLACEHOLDERS: Run 2 values. In Run 3, hdamp of TTBar from the dedicated
-# Hdamp-418 / -158 samples and UE from the TuneCP5up / down samples; there are no ttbb hdamp
-# samples in 2024 (hdamp_ttbb: from the DCTR weights dctr_hdamp_up / down, or kept from Run 2)
-TTBAR_MODELLING_LNN = {'UE': ('TTBar', 1.01, 0.99), 'hdamp': ('TTBar', 1.049, 0.954),
-                       'hdamp_ttbb': ('tt_B', 1.027, 0.974)}
+# ttbar modelling (lnN). PLACEHOLDERS: Run 2 values. UE: from the TuneCP5up / down samples to derive.
+# hdamp of TTBar: shape from the DCTR weights (13.6 TeV 5FS models, weight_shape 'hdamp', as Run 2).
+# hdamp_ttbb: no 4FS ttbb hdamp samples nor a 13.6 TeV 4FS DCTR model in 2024 (Run 2 uses the 4FS model).
+TTBAR_MODELLING_LNN = {'UE': ('TTBar', 1.01, 0.99), 'hdamp_ttbb': ('tt_B', 1.027, 0.974)}
 # Numbers still to be set for Run 3 (printed at every run)
-PLACEHOLDERS = ['TTBAR_MODELLING_LNN (UE, hdamp, hdamp_ttbb)']
+PLACEHOLDERS = ['TTBAR_MODELLING_LNN (UE, hdamp_ttbb)']
 
 # tt+2b (in tt_B) and tt+C (in TTBar) cross sections: events of the category scaled by these
 # factors (up, down), as in the previous analysis. Categories: outvars.bkg_vars (tt_2b, tt_C).
@@ -423,7 +422,7 @@ class ShapeSystematic(Systematic):
                 self.histos[f'{process}_{y}_{self.name}Down'] = {'sumw': down, 'sumw2': down}
 
     # Variations stored as standalone factors (no nominal column to divide out)
-    STANDALONE_WEIGHTS = ('pdfWeight', 'mu_r', 'mu_f', 'mu_rf', 'isr', 'fsr') + tuple(TT_CATEGORY_XSEC_UNC)
+    STANDALONE_WEIGHTS = ('pdfWeight', 'mu_r', 'mu_f', 'mu_rf', 'isr', 'fsr', 'dctr_hdamp') + tuple(TT_CATEGORY_XSEC_UNC)
 
     def makeUpDownHist(self):
         for process in self.ids:
@@ -822,6 +821,21 @@ class MakeDataCard:
         for y in self.years:
             self.dc_dict[y].write(str2write)
 
+    def check_dctr_weights(self, process):
+        """The DCTR hdamp weights of `process` must exist and not be the default 1 (set for samples without
+        DCTR, e.g. a production run with PC_DCTR=0): otherwise the hdamp nuisance would silently be zero."""
+        for y in self.years:
+            df = self.data_dict.get(f'{process}_{y}')
+            if df is None:
+                continue
+            missing = [c for c in ('dctr_hdamp_up', 'dctr_hdamp_down') if c not in df.columns]
+            if missing:
+                raise KeyError(f'{process} {y}: no {missing} in the pickle; rerun the nominal production with the '
+                               f'DCTR weights (inference_common.DCTR_HDAMP) and pickle again')
+            if np.all(df['dctr_hdamp_up'].to_numpy() == 1.0) and np.all(df['dctr_hdamp_down'].to_numpy() == 1.0):
+                raise ValueError(f'{process} {y}: dctr_hdamp_up/down are all 1 (no DCTR weights computed: '
+                                 f'PC_DCTR=0 or an older production); the hdamp nuisance would be zero')
+
     def procs_with_columns(self, procs, cols, years=None):
         """Processes whose dataframes contain all `cols` in every requested year."""
         years = self.years if years is None else years
@@ -979,6 +993,10 @@ class MakeDataCard:
         # top pT: reweighting off (Up) vs on (nominal), one-sided in the pickles; Down mirrored per bin
         weight_shape('toppt', 'up/down', ttbar_mc, 'topptWeight_Up', 'topptWeight_Down', ('theo',),
                      nominal='topptWeight', symmetrize=True)
+        # ME-PS matching (hdamp) of the 5FS ttbar: DCTR weights dctr_hdamp_up/down (inference_common.DCTR_HDAMP, 13.6 TeV),
+        # normalized at pickling to each dataset's inclusive cross section (dctr.normalize_columns)
+        self.check_dctr_weights('TTBar')
+        weight_shape('hdamp',    'up/down',     ['TTBar'], 'dctr_hdamp_up', 'dctr_hdamp_down', ('theo',))
         weight_shape('isr_tt',   'ps',          ['TTBar'], 'isr_up', 'isr_down', ('theo',), extraQC=True)
         weight_shape('fsr_tt',   'ps',          ['TTBar'], 'fsr_up', 'fsr_down', ('theo',), extraQC=True)
         weight_shape('isr_ttbb', 'ps',          ['tt_B'],  'isr_up', 'isr_down', ('theo',), extraQC=True)
