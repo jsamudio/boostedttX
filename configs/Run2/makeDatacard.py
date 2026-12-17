@@ -112,8 +112,9 @@ VJETS_PDF_UNC   = 1.038
 # Years, pickle paths, Xbb working points and luminosity uncertainties: see analysis_years.py
 
 # Jet energy / mass shape uncertainties, from separately processed samples
-# (run_pipeline.py --jec-variations JES_ALL JER JMSJMR METUnclust -> pickles <process>_<tag>Up/Down.pkl).
-USE_JET_VARIATIONS = False
+# (run_pipeline.py --jec-variations JES_ALL JER JMSJMR METUnclust MuonScale -> pickles <process>_<tag>Up/Down.pkl).
+# On since the full production with variations (2026-12-17): makeDatacard stops if a variation's pickles are missing.
+USE_JET_VARIATIONS = True
 # Processes the jet variations are applied to (as before); the others keep the nominal template
 JET_SYST_PROCESSES = ['ttH', 'ttZ', 'TTBar', 'tt_B', 'SingleTop']
 # One-sided jet variations: only the Up pickles are read. JMR: Gaussian smearing, which cannot narrow the
